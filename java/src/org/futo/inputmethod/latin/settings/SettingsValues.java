@@ -86,6 +86,7 @@ public class SettingsValues {
     public final boolean mTransformerPredictionEnabled;
     public final boolean mGestureInputEnabled;
     public final boolean mGestureInputSensitive;
+    public final boolean mDeleteWordSwipeEnabled;
     public final boolean mGestureTrailEnabled;
     public final boolean mGestureFloatingPreviewTextEnabled;
     public final boolean mSlidingKeyInputPreviewEnabled;
@@ -108,6 +109,7 @@ public class SettingsValues {
     public final boolean mBackspaceUndoesAutocorrect;
     public final int mSpacebarSwipeMode;
     public final int mSpacebarHoldMode;
+    public final int mSpacebarLanguageSwipeStepDp;
     public final int mBackspaceMode;
     public final int mBackspaceModeHold;
     public final int mNumberRowMode;
@@ -209,6 +211,8 @@ public class SettingsValues {
                 legacySpacebarMode == Settings.SPACEBAR_MODE_SWIPE_LANGUAGE_LEGACY ? Settings.SPACEBAR_MODE_LANGUAGE : Settings.SPACEBAR_MODE_CURSOR);
         mSpacebarHoldMode = prefs.getInt(Settings.PREF_SPACEBAR_HOLD_MODE,
                 legacySpacebarMode == Settings.SPACEBAR_MODE_SWIPE_CURSOR_LEGACY ? Settings.SPACEBAR_MODE_LANGUAGE : Settings.SPACEBAR_MODE_CURSOR);
+        mSpacebarLanguageSwipeStepDp = prefs.getInt(Settings.PREF_SPACEBAR_LANGUAGE_SWIPE_SENSITIVITY,
+                Settings.DEFAULT_SPACEBAR_LANGUAGE_SWIPE_SENSITIVITY);
 
         mBackspaceMode = prefs.getInt(Settings.PREF_BACKSPACE_MODE, Settings.BACKSPACE_MODE_CHARACTERS);
         mBackspaceModeHold = prefs.getInt(Settings.PREF_BACKSPACE_MODE_HOLD, mBackspaceMode);
@@ -233,6 +237,7 @@ public class SettingsValues {
         mPlausibilityThreshold = Settings.readPlausibilityThreshold(res);
         mGestureInputEnabled = Settings.readGestureInputEnabled(prefs, res);
         mGestureInputSensitive = prefs.getBoolean(Settings.PREF_GESTURE_INPUT_SENSITIVITY, false);
+        mDeleteWordSwipeEnabled = prefs.getBoolean(Settings.PREF_DELETE_WORD_SWIPE, true);
         mGestureTrailEnabled = prefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true);
         mCloudSyncEnabled = prefs.getBoolean(LocalSettingsConstants.PREF_ENABLE_CLOUD_SYNC, false);
         mAccount = prefs.getString(LocalSettingsConstants.PREF_ACCOUNT_NAME,
@@ -496,6 +501,8 @@ public class SettingsValues {
         sb.append("" + mTransformerPredictionEnabled);
         sb.append("\n   mGestureInputEnabled = ");
         sb.append("" + mGestureInputEnabled);
+        sb.append("\n   mDeleteWordSwipeEnabled = ");
+        sb.append("" + mDeleteWordSwipeEnabled);
         sb.append("\n   mGestureTrailEnabled = ");
         sb.append("" + mGestureTrailEnabled);
         sb.append("\n   mGestureFloatingPreviewTextEnabled = ");
@@ -580,6 +587,8 @@ public class SettingsValues {
         sb.append("" + mBackspaceUndoesAutocorrect);
         sb.append("\n   mBackspaceMode = ");
         sb.append("" + mBackspaceMode);
+        sb.append("\n   mSpacebarLanguageSwipeStepDp = ");
+        sb.append("" + mSpacebarLanguageSwipeStepDp);
         sb.append("\n   mNumberRowMode = ");
         sb.append("" + mNumberRowMode);
         sb.append("\n   mAltSpacesMode = ");

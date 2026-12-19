@@ -19,6 +19,7 @@ package org.futo.inputmethod.keyboard;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.os.SystemClock;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.MotionEvent;
 
@@ -97,10 +98,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private static PointerTrackerParams sParams;
     private static final int sPointerStep = (int)(16.0 * Resources.getSystem().getDisplayMetrics().density);
     private static final int sPointerBigStep = (int)(32.0 * Resources.getSystem().getDisplayMetrics().density);
-    private static final int sPointerHugeStep = Integer.min(
-            (int)(64.0 * Resources.getSystem().getDisplayMetrics().density),
-            Resources.getSystem().getDisplayMetrics().widthPixels * 3 / 2
-    );
 
     private static GestureStrokeRecognitionParams sGestureStrokeRecognitionParams;
     private static GestureStrokeDrawingParams sGestureStrokeDrawingParams;
@@ -157,6 +154,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private boolean mStartedOnFastLongPress;
     private boolean mCursorMoved = false;
     private boolean mProgressReported = false;
+    private boolean mIsLeftSwipeDeleteWord = false;
     private boolean mSpacebarLongPressed = false;
 
     // true if keyboard layout has been changed.
@@ -762,6 +760,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mStartedOnFastLongPress = key.isFastLongPress();
             mSpacebarLongPressed = false;
 
+            mIsLeftSwipeDeleteWord = false;
             mIsSlidingCursor = key.getCode() == Constants.CODE_DELETE || key.getCode() == Constants.CODE_SPACE;
             mIsFlickingKey = !mIsSlidingCursor && key.getHasFlick();
             mFlickDirection = key.flickDirection(0, 0);
@@ -978,7 +977,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 int pointerStep = sPointerStep;
                 boolean useY = false;
                 if (settingsValues.mSpacebarSwipeMode == Settings.SPACEBAR_MODE_LANGUAGE && !mSpacebarLongPressed) {
-                    pointerStep = sPointerHugeStep;
+                    // The language-switch step distance is user-configurable in dp. The
+                    // widthPixels*3/2 clamp is a safety bound for narrow screens.
+                    final DisplayMetrics displayMetrics =
+                            Resources.getSystem().getDisplayMetrics();
+                    pointerStep = Integer.min(
+                            (int)(settingsValues.mSpacebarLanguageSwipeStepDp * displayMetrics.density),
+                            displayMetrics.widthPixels * 3 / 2
+                    );
                     useY = oldKey.getUseVerticalSwipe();
                 }
 
@@ -1027,6 +1033,37 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mLastX = x;
             mLastY = y;
             return;
+        }
+
+        // Left swipe anywhere on the alphabet keyboard deletes exactly one word to the left.
+        // This only fires when glide/swipe typing is off, the stroke starts on a regular key
+        // (not Delete or Space), and the motion is predominantly horizontal and leftward.
+        // Mirror direction for RTL: in RTL, swiping right (toward line start) triggers the
+        // delete, so we negate dx before checking.
+        if (mIsLeftSwipeDeleteWord) {
+            // Already latched: consume remaining moves silently, no normal handling.
+            mLastX = x;
+            mLastY = y;
+            return;
+        }
+
+        if (!sInGesture && !settingsValues.mGestureInputEnabled
+                && !mIsSlidingCursor
+                && settingsValues.mDeleteWordSwipeEnabled
+                && mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard()) {
+            final int dx = x - mStartX;
+            final int dy = y - mStartY;
+            final int threshold = sPointerBigStep;
+            final int adjustedDx = settingsValues.mIsRTL ? -dx : dx;
+            if (adjustedDx <= -threshold && Math.abs(dx) > 2 * Math.abs(dy)) {
+                mIsLeftSwipeDeleteWord = true;
+                mCursorMoved = true;
+                sListener.onSelectWordLeft();
+                mLastX = x;
+                mLastY = y;
+                return;
+            }
+            // Non-qualifying move: fall through to normal drag/flick handling below.
         }
 
         if(mIsFlickingKey && oldKey != null) {
@@ -1144,11 +1181,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
         if(mCursorMoved && currentKey != null && currentKey.getCode() == Constants.CODE_DELETE) {
             sListener.onUpWithDeletePointerActive();
+        } else if(mIsLeftSwipeDeleteWord) {
+            sListener.onUpWithDeletePointerActive();
+            mIsLeftSwipeDeleteWord = false;
         } else if(mCursorMoved) {
             sListener.onUpWithPointerActive();
         }
 
-        if(mIsFlickingKey && currentKey != null) {
+        if(mIsFlickingKey && currentKey != null && !mCursorMoved) {
             final Key flickedKey = currentKey.flick(x - mStartX, y - mStartY);
             detectAndSendKey(flickedKey, mKeyX, mKeyY, eventTime);
 
@@ -1204,6 +1244,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
         mIsTrackingForActionDisabled = true;
+        mIsLeftSwipeDeleteWord = false;
     }
 
     public boolean isInOperation() {
@@ -1296,6 +1337,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         setReleasedKeyGraphics(mCurrentKey, true /* withAnimation */);
         resetKeySelectionByDraggingFinger();
         dismissMoreKeysPanel();
+        mIsLeftSwipeDeleteWord = false;
     }
 
     private boolean isMajorEnoughMoveToBeOnNewKey(final int x, final int y, final long eventTime,

@@ -90,6 +90,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_BIGRAM_PREDICTIONS = "next_word_prediction";
     public static final String PREF_GESTURE_INPUT = "gesture_input";
     public static final String PREF_GESTURE_INPUT_SENSITIVITY = "gesture_input_sensitivity";
+    public static final String PREF_DELETE_WORD_SWIPE = "delete_word_swipe";
     public static final String PREF_VIBRATION_DURATION_SETTINGS =
             "pref_vibration_duration_settings";
     public static final String PREF_KEYPRESS_SOUND_VOLUME = "pref_keypress_sound_volume";
@@ -136,6 +137,12 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final int SPACEBAR_MODE_OFF = 0;
     public static final int SPACEBAR_MODE_CURSOR = 1;
     public static final int SPACEBAR_MODE_LANGUAGE = 2;
+
+    // Per-step horizontal swipe distance (in dp) required to advance one language when the
+    // spacebar swipe mode is LANGUAGE. Default keeps the original hardcoded 128dp behaviour.
+    public static final String PREF_SPACEBAR_LANGUAGE_SWIPE_SENSITIVITY =
+            "pref_spacebar_language_swipe_sensitivity";
+    public static final int DEFAULT_SPACEBAR_LANGUAGE_SWIPE_SENSITIVITY = 128;
 
     public static final String PREF_BACKSPACE_MODE_HOLD = "pref_backspace_mode_hold";
     public static final String PREF_BACKSPACE_MODE = "pref_backspace_mode";
