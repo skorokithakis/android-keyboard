@@ -88,6 +88,7 @@ public class SettingsValues {
     public final boolean mGestureInputSensitive;
     public final boolean mDeleteWordSwipeEnabled;
     public final boolean mSwipeDownCloseEnabled;
+    public final boolean mSwipeUpShiftEnabled;
     public final boolean mGestureTrailEnabled;
     public final boolean mGestureFloatingPreviewTextEnabled;
     public final boolean mSlidingKeyInputPreviewEnabled;
@@ -240,6 +241,7 @@ public class SettingsValues {
         mGestureInputSensitive = prefs.getBoolean(Settings.PREF_GESTURE_INPUT_SENSITIVITY, false);
         mDeleteWordSwipeEnabled = prefs.getBoolean(Settings.PREF_DELETE_WORD_SWIPE, true);
         mSwipeDownCloseEnabled = prefs.getBoolean(Settings.PREF_SWIPE_DOWN_CLOSE, true);
+        mSwipeUpShiftEnabled = prefs.getBoolean(Settings.PREF_SWIPE_UP_SHIFT, true);
         mGestureTrailEnabled = prefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true);
         mCloudSyncEnabled = prefs.getBoolean(LocalSettingsConstants.PREF_ENABLE_CLOUD_SYNC, false);
         mAccount = prefs.getString(LocalSettingsConstants.PREF_ACCOUNT_NAME,
@@ -507,6 +509,8 @@ public class SettingsValues {
         sb.append("" + mDeleteWordSwipeEnabled);
         sb.append("\n   mSwipeDownCloseEnabled = ");
         sb.append("" + mSwipeDownCloseEnabled);
+        sb.append("\n   mSwipeUpShiftEnabled = ");
+        sb.append("" + mSwipeUpShiftEnabled);
         sb.append("\n   mGestureTrailEnabled = ");
         sb.append("" + mGestureTrailEnabled);
         sb.append("\n   mGestureFloatingPreviewTextEnabled = ");

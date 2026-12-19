@@ -553,6 +553,9 @@
     <string name="swipe_settings_swipe_down_close">Swipe down to close keyboard</string>
     <string name="swipe_settings_swipe_down_close_subtitle">Swipe down on the keyboard to close it. Only works when swipe typing is off.</string>
 
+    <string name="swipe_settings_swipe_up_shift">Swipe up for shift</string>
+    <string name="swipe_settings_swipe_up_shift_subtitle">Swipe up on the keyboard to toggle shift. Only works when swipe typing is off.</string>
+
     <string name="swipe_settings_sensitive_swipe">Increase sensitivity</string>
     <string name="swipe_settings_sensitive_swipe_subtitle">Make swipe trigger more often</string>
 

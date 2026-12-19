@@ -243,6 +243,14 @@ val SwipeMenu = UserSettingsMenu(
         ),
 
         userSettingToggleSharedPrefs(
+            title = R.string.swipe_settings_swipe_up_shift,
+            subtitle = R.string.swipe_settings_swipe_up_shift_subtitle,
+            key = Settings.PREF_SWIPE_UP_SHIFT,
+            default = {true},
+            disabled = { useSharedPrefsBool(Settings.PREF_GESTURE_INPUT, true).value },
+        ),
+
+        userSettingToggleSharedPrefs(
             title = R.string.swipe_settings_sensitive_swipe,
             subtitle = R.string.swipe_settings_sensitive_swipe_subtitle,
             key = Settings.PREF_GESTURE_INPUT_SENSITIVITY,

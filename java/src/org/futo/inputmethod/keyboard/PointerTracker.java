@@ -107,6 +107,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private static final float PHANTOM_SUDDEN_MOVE_THRESHOLD = 0.25f; // in keyWidth
     // Slides shorter than this fraction of a language-swipe step still count as a space tap.
     private static final float SPACEBAR_LANGUAGE_SWIPE_THRESHOLD = 0.25f;
+    private static final int SWIPE_VERTICAL_NONE = 0;
+    private static final int SWIPE_VERTICAL_DOWN_CLOSE = 1;
+    private static final int SWIPE_VERTICAL_UP_SHIFT = 2;
 
     private static final ArrayList<PointerTracker> sTrackers = new ArrayList<>();
     private static final PointerTrackerQueue sPointerTrackerQueue = new PointerTrackerQueue();
@@ -175,7 +178,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 }
             };
     private boolean mSwipeDownCloseEligible = false;
-    private boolean mSwipeDownCloseActive = false;
+    private boolean mSwipeUpShiftEligible = false;
+    private int mVerticalSwipeAction = SWIPE_VERTICAL_NONE;
     private boolean mSpacebarLongPressed = false;
 
     // true if keyboard layout has been changed.
@@ -754,6 +758,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
     private void onDownEventInternal(final int x, final int y, final long eventTime) {
         mSwipeDownCloseEligible = false;
+        mSwipeUpShiftEligible = false;
+        mVerticalSwipeAction = SWIPE_VERTICAL_NONE;
         Key key = onDownKey(x, y, eventTime);
         // Key selection by dragging finger is allowed when 1) key selection by dragging finger is
         // enabled by configuration, 2) this pointer starts dragging from modifier key, or 3) this
@@ -797,16 +803,20 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mSpacebarLongPressed = false;
 
             mLeftSwipeDeleteWord.reset();
-            mSwipeDownCloseActive = false;
             mIsSlidingCursor = key.getCode() == Constants.CODE_DELETE || key.getCode() == Constants.CODE_SPACE;
             mIsFlickingKey = !mIsSlidingCursor && key.getHasFlick();
             mStartedOnSwipeDeleteExemptKey = mIsFlickingKey || key.isFastLongPress();
             final SettingsValues settingsValues = Settings.getInstance().getCurrent();
-            mSwipeDownCloseEligible = !sInGesture && !settingsValues.mGestureInputEnabled
+            final boolean verticalSwipeKeyEligible = !sInGesture
+                    && !settingsValues.mGestureInputEnabled
+                    && !key.isModifier()
                     && !mIsSlidingCursor
                     && !mStartedOnSwipeDeleteExemptKey
-                    && settingsValues.mSwipeDownCloseEnabled
                     && mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard();
+            mSwipeDownCloseEligible = verticalSwipeKeyEligible
+                    && settingsValues.mSwipeDownCloseEnabled;
+            mSwipeUpShiftEligible = verticalSwipeKeyEligible
+                    && settingsValues.mSwipeUpShiftEnabled;
             mFlickDirection = key.flickDirection(0, 0);
             mCurrentKey = key;
         }
@@ -1031,6 +1041,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         return deltaY >= threshold && Math.abs(deltaY) > 2 * Math.abs(deltaX);
     }
 
+    static boolean isQualifyingSwipeUp(final int deltaX, final int deltaY, final int threshold) {
+        return -deltaY >= threshold && Math.abs(deltaY) > 2 * Math.abs(deltaX);
+    }
+
     private void onMoveEventInternal(final int x, final int y, final long eventTime) {
         final int lastX = mLastX;
         final int lastY = mLastY;
@@ -1038,7 +1052,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
         final SettingsValues settingsValues = Settings.getInstance().getCurrent();
 
-        if (mSwipeDownCloseActive) {
+        if (mVerticalSwipeAction != SWIPE_VERTICAL_NONE) {
             mCursorMoved = true;
             mLastX = x;
             mLastY = y;
@@ -1069,11 +1083,19 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
+        int action = SWIPE_VERTICAL_NONE;
         if (mSwipeDownCloseEligible
                 && isQualifyingSwipeDown(deltaX, deltaY, sPointerBigStep)) {
+            action = SWIPE_VERTICAL_DOWN_CLOSE;
+        } else if (mSwipeUpShiftEligible
+                && isQualifyingSwipeUp(deltaX, deltaY, sPointerBigStep)) {
+            action = SWIPE_VERTICAL_UP_SHIFT;
+        }
+        if (action != SWIPE_VERTICAL_NONE) {
             sTimerProxy.cancelKeyTimersOf(this);
             mSwipeDownCloseEligible = false;
-            mSwipeDownCloseActive = true;
+            mSwipeUpShiftEligible = false;
+            mVerticalSwipeAction = action;
             mCursorMoved = true;
             mLastX = x;
             mLastY = y;
@@ -1214,12 +1236,13 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private void onUpEventInternal(final int x, final int y, final long eventTime,
             final boolean isActualPointerLift) {
         final boolean isWordSwipeActive = mLeftSwipeDeleteWord.isActive();
-        final boolean isSwipeDownCloseActive = mSwipeDownCloseActive;
+        final int verticalSwipeAction = mVerticalSwipeAction;
         mSwipeDownCloseEligible = false;
+        mSwipeUpShiftEligible = false;
 
         // Update the key if the layout has changed
         if(!isWordSwipeActive
-                && !isSwipeDownCloseActive
+                && verticalSwipeAction == SWIPE_VERTICAL_NONE
                 && mKeyboardLayoutHasBeenChanged
                 && mCurrentKey != null
                 && !mIsFlickingKey
@@ -1266,11 +1289,19 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             sListener.onSwipeLanguageReleased();
             mProgressReported = false;
         }
-        if (isSwipeDownCloseActive) {
-            mSwipeDownCloseActive = false;
+        if (verticalSwipeAction != SWIPE_VERTICAL_NONE) {
+            mVerticalSwipeAction = SWIPE_VERTICAL_NONE;
             mCursorMoved = false;
             if (isActualPointerLift) {
-                sListener.onSwipeDownClose();
+                if (verticalSwipeAction == SWIPE_VERTICAL_DOWN_CLOSE) {
+                    sListener.onSwipeDownClose();
+                } else if (getActivePointerTrackerCount() == 1
+                        && mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard()) {
+                    sListener.onPressKey(Constants.CODE_SHIFT, 0 /* repeatCount */, true);
+                    sListener.onCodeInput(Constants.CODE_SHIFT, Constants.NOT_A_COORDINATE,
+                            Constants.NOT_A_COORDINATE, false /* isKeyRepeat */);
+                    sListener.onReleaseKey(Constants.CODE_SHIFT, false /* withSliding */);
+                }
             }
             return;
         }
@@ -1350,7 +1381,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     public void cancelTrackingForAction() {
         mLeftSwipeDeleteWord.onCancel(mSwipeDeleteWordListener);
         mSwipeDownCloseEligible = false;
-        mSwipeDownCloseActive = false;
+        mSwipeUpShiftEligible = false;
+        mVerticalSwipeAction = SWIPE_VERTICAL_NONE;
         if (isShowingMoreKeysPanel()) {
             return;
         }
@@ -1449,7 +1481,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         dismissMoreKeysPanel();
         mLeftSwipeDeleteWord.onCancel(mSwipeDeleteWordListener);
         mSwipeDownCloseEligible = false;
-        mSwipeDownCloseActive = false;
+        mSwipeUpShiftEligible = false;
+        mVerticalSwipeAction = SWIPE_VERTICAL_NONE;
     }
 
     private boolean isMajorEnoughMoveToBeOnNewKey(final int x, final int y, final long eventTime,

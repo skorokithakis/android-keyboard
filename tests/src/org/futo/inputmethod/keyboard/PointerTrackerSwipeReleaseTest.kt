@@ -80,6 +80,15 @@ class PointerTrackerSwipeReleaseTest {
     }
 
     @Test
+    fun swipeUpQualifiesOnlyForUpwardDominantMotion() {
+        assertTrue(PointerTracker.isQualifyingSwipeUp(0, -32, 32))
+        assertFalse(PointerTracker.isQualifyingSwipeUp(0, -31, 32))
+        assertFalse(PointerTracker.isQualifyingSwipeUp(0, 32, 32))
+        assertFalse(PointerTracker.isQualifyingSwipeUp(16, -32, 32))
+        assertFalse(PointerTracker.isQualifyingSwipeUp(-17, -32, 32))
+    }
+
+    @Test
     fun swipeDownQualifiesOnlyForDownwardDominantMotion() {
         assertTrue(PointerTracker.isQualifyingSwipeDown(0, 32, 32))
         assertFalse(PointerTracker.isQualifyingSwipeDown(0, 31, 32))
