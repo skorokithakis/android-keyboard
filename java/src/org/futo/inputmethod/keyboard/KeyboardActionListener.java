@@ -105,6 +105,7 @@ public interface KeyboardActionListener {
     public void onMoveDeletePointer(int steps);
     public boolean onSwipeDeleteWordStart();
     public void onSwipeDeleteWordEnd(boolean commit);
+    public void onSwipeDownClose();
     public void onUpWithDeletePointerActive();
     public void onUpWithPointerActive();
     public void onMovingCursorLockEvent(boolean canMoveCursor);
@@ -145,6 +146,8 @@ public interface KeyboardActionListener {
         public boolean onSwipeDeleteWordStart() { return false; }
         @Override
         public void onSwipeDeleteWordEnd(boolean commit) {}
+        @Override
+        public void onSwipeDownClose() {}
         @Override
         public void onUpWithDeletePointerActive() {}
         @Override

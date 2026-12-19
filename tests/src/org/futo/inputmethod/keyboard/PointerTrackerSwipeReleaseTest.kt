@@ -8,6 +8,7 @@ import org.futo.inputmethod.keyboard.internal.TimerProxy
 import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.v2keyboard.KeyVisualStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,6 +77,15 @@ class PointerTrackerSwipeReleaseTest {
         val field = target.javaClass.getDeclaredField(name)
         field.isAccessible = true
         return field.get(target)
+    }
+
+    @Test
+    fun swipeDownQualifiesOnlyForDownwardDominantMotion() {
+        assertTrue(PointerTracker.isQualifyingSwipeDown(0, 32, 32))
+        assertFalse(PointerTracker.isQualifyingSwipeDown(0, 31, 32))
+        assertFalse(PointerTracker.isQualifyingSwipeDown(0, -32, 32))
+        assertFalse(PointerTracker.isQualifyingSwipeDown(16, 32, 32))
+        assertFalse(PointerTracker.isQualifyingSwipeDown(-17, 32, 32))
     }
 
     @Test

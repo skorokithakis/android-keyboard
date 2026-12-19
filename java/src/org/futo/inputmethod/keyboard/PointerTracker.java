@@ -174,6 +174,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                     sListener.onSwipeDeleteWordEnd(commit);
                 }
             };
+    private boolean mSwipeDownCloseEligible = false;
+    private boolean mSwipeDownCloseActive = false;
     private boolean mSpacebarLongPressed = false;
 
     // true if keyboard layout has been changed.
@@ -751,6 +753,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void onDownEventInternal(final int x, final int y, final long eventTime) {
+        mSwipeDownCloseEligible = false;
         Key key = onDownKey(x, y, eventTime);
         // Key selection by dragging finger is allowed when 1) key selection by dragging finger is
         // enabled by configuration, 2) this pointer starts dragging from modifier key, or 3) this
@@ -794,9 +797,16 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mSpacebarLongPressed = false;
 
             mLeftSwipeDeleteWord.reset();
+            mSwipeDownCloseActive = false;
             mIsSlidingCursor = key.getCode() == Constants.CODE_DELETE || key.getCode() == Constants.CODE_SPACE;
             mIsFlickingKey = !mIsSlidingCursor && key.getHasFlick();
             mStartedOnSwipeDeleteExemptKey = mIsFlickingKey || key.isFastLongPress();
+            final SettingsValues settingsValues = Settings.getInstance().getCurrent();
+            mSwipeDownCloseEligible = !sInGesture && !settingsValues.mGestureInputEnabled
+                    && !mIsSlidingCursor
+                    && !mStartedOnSwipeDeleteExemptKey
+                    && settingsValues.mSwipeDownCloseEnabled
+                    && mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard();
             mFlickDirection = key.flickDirection(0, 0);
             mCurrentKey = key;
         }
@@ -1017,12 +1027,23 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         return ((useY ? -y : x) - (useY ? -mStartY : mStartX)) / ((float)pointerStep);
     }
 
+    static boolean isQualifyingSwipeDown(final int deltaX, final int deltaY, final int threshold) {
+        return deltaY >= threshold && Math.abs(deltaY) > 2 * Math.abs(deltaX);
+    }
+
     private void onMoveEventInternal(final int x, final int y, final long eventTime) {
         final int lastX = mLastX;
         final int lastY = mLastY;
         final Key oldKey = mCurrentKey;
 
         final SettingsValues settingsValues = Settings.getInstance().getCurrent();
+
+        if (mSwipeDownCloseActive) {
+            mCursorMoved = true;
+            mLastX = x;
+            mLastY = y;
+            return;
+        }
 
         // Left swipe anywhere on the alphabet keyboard deletes exactly one word to the left.
         // This only fires when glide/swipe typing is off, the stroke starts on a regular key
@@ -1038,8 +1059,21 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 && !mStartedOnSwipeDeleteExemptKey
                 && settingsValues.mDeleteWordSwipeEnabled
                 && mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard();
-        if (mLeftSwipeDeleteWord.onMove(x - mStartX, y - mStartY, sPointerBigStep,
+        final int deltaX = x - mStartX;
+        final int deltaY = y - mStartY;
+        if (mLeftSwipeDeleteWord.onMove(deltaX, deltaY, sPointerBigStep,
                 settingsValues.mIsRTL, canStartSwipeDeleteWord, mSwipeDeleteWordListener)) {
+            mCursorMoved = true;
+            mLastX = x;
+            mLastY = y;
+            return;
+        }
+
+        if (mSwipeDownCloseEligible
+                && isQualifyingSwipeDown(deltaX, deltaY, sPointerBigStep)) {
+            sTimerProxy.cancelKeyTimersOf(this);
+            mSwipeDownCloseEligible = false;
+            mSwipeDownCloseActive = true;
             mCursorMoved = true;
             mLastX = x;
             mLastY = y;
@@ -1180,9 +1214,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private void onUpEventInternal(final int x, final int y, final long eventTime,
             final boolean isActualPointerLift) {
         final boolean isWordSwipeActive = mLeftSwipeDeleteWord.isActive();
+        final boolean isSwipeDownCloseActive = mSwipeDownCloseActive;
+        mSwipeDownCloseEligible = false;
 
         // Update the key if the layout has changed
         if(!isWordSwipeActive
+                && !isSwipeDownCloseActive
                 && mKeyboardLayoutHasBeenChanged
                 && mCurrentKey != null
                 && !mIsFlickingKey
@@ -1228,6 +1265,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if(mProgressReported) {
             sListener.onSwipeLanguageReleased();
             mProgressReported = false;
+        }
+        if (isSwipeDownCloseActive) {
+            mSwipeDownCloseActive = false;
+            mCursorMoved = false;
+            if (isActualPointerLift) {
+                sListener.onSwipeDownClose();
+            }
+            return;
         }
         final boolean deleteKeyActive = currentKey != null
                 && currentKey.getCode() == Constants.CODE_DELETE;
@@ -1304,6 +1349,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     @Override
     public void cancelTrackingForAction() {
         mLeftSwipeDeleteWord.onCancel(mSwipeDeleteWordListener);
+        mSwipeDownCloseEligible = false;
+        mSwipeDownCloseActive = false;
         if (isShowingMoreKeysPanel()) {
             return;
         }
@@ -1401,6 +1448,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         resetKeySelectionByDraggingFinger();
         dismissMoreKeysPanel();
         mLeftSwipeDeleteWord.onCancel(mSwipeDeleteWordListener);
+        mSwipeDownCloseEligible = false;
+        mSwipeDownCloseActive = false;
     }
 
     private boolean isMajorEnoughMoveToBeOnNewKey(final int x, final int y, final long eventTime,

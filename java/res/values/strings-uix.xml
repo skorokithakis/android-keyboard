@@ -550,6 +550,9 @@
     <string name="swipe_settings_delete_word_swipe">Swipe to delete word</string>
     <string name="swipe_settings_delete_word_swipe_subtitle">Swipe left on the keyboard to delete the last word. Only works when swipe typing is off.</string>
 
+    <string name="swipe_settings_swipe_down_close">Swipe down to close keyboard</string>
+    <string name="swipe_settings_swipe_down_close_subtitle">Swipe down on the keyboard to close it. Only works when swipe typing is off.</string>
+
     <string name="swipe_settings_sensitive_swipe">Increase sensitivity</string>
     <string name="swipe_settings_sensitive_swipe_subtitle">Make swipe trigger more often</string>
 

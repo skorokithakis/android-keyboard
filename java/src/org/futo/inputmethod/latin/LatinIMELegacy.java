@@ -658,6 +658,11 @@ public class LatinIMELegacy implements KeyboardActionListener,
     }
 
     @Override
+    public void onSwipeDownClose() {
+        mInputMethodService.requestHideSelf(0);
+    }
+
+    @Override
     public void onUpWithDeletePointerActive() {
         mImeManager.getActiveIME(
                 mSettings.getCurrent()
