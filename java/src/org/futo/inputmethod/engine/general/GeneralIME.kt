@@ -117,7 +117,7 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
     private var editorSessionId = 0L
     private val swipeDeleteWordController = SwipeDeleteWordController()
     private val swipeDeleteWordEditor = object : SwipeDeleteWordController.Editor {
-        override fun getEditorSessionId(): Long = editorSessionId
+        override fun getEditorSessionId(): Long = this@GeneralIME.editorSessionId
         override fun getConnectionIdentity(): Any? =
             inputLogic.mConnection.getConnectionIdentity()
         override fun canSelectPreviousWord(): Boolean = inputLogic.canSelectPreviousWord()
