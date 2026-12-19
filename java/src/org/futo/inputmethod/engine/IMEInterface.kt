@@ -83,7 +83,8 @@ interface IMEInterface {
 
     fun onMovePointer(steps: Int, stepOverWords: Boolean, select: Boolean?)
     fun onMoveDeletePointer(steps: Int)
-    fun onSelectWordLeft()
+    fun onSwipeDeleteWordStart(): Boolean
+    fun onSwipeDeleteWordEnd(commit: Boolean)
     fun onUpWithDeletePointerActive()
     fun onUpWithPointerActive()
     fun onSwipeLanguage(direction: Int)

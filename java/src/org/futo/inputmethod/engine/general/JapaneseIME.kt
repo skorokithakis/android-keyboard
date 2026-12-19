@@ -1197,7 +1197,8 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
 
     }
 
-    override fun onSelectWordLeft() {}
+    override fun onSwipeDeleteWordStart(): Boolean = false
+    override fun onSwipeDeleteWordEnd(commit: Boolean) {}
 
     override fun onUpWithDeletePointerActive() {
 

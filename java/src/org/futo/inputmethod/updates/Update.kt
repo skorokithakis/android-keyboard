@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -159,7 +158,7 @@ fun ConditionalMigrateUpdateNotice() {
 
             ParagraphText(stringResource(R.string.manual_update_notice_paragraph_1))
 
-            if(booleanResource(R.bool.use_dev_styling)) {
+            if(BuildConfig.FLAVOR == "unstable") {
                 ParagraphText(stringResource(R.string.manual_update_notice_dev_paragraph))
             } else {
                 ParagraphText(stringResource(R.string.manual_update_notice_paragraph_2))

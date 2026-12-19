@@ -849,7 +849,8 @@ class ChineseIME(val helper: IMEHelper) : IMEInterface, SuggestionStripViewAcces
         }
         connect?.setSelection(lBound, currentMovingCursor)
     }
-    override fun onSelectWordLeft() {}
+    override fun onSwipeDeleteWordStart(): Boolean = false
+    override fun onSwipeDeleteWordEnd(commit: Boolean) {}
     override fun onUpWithDeletePointerActive() {
         anchorOutOfDate = true
         val selection: CharSequence? = connect?.getSelectedText(0)

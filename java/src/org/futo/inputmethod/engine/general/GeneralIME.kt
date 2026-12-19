@@ -40,6 +40,7 @@ import org.futo.inputmethod.latin.WordComposer
 import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.common.InputPointers
 import org.futo.inputmethod.latin.inputlogic.InputLogic
+import org.futo.inputmethod.latin.inputlogic.SwipeDeleteWordController
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.suggestions.SuggestionStripViewAccessor
 import org.futo.inputmethod.latin.uix.SettingsKey
@@ -112,6 +113,29 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
     )
 
     private val settings = Settings.getInstance()
+
+    private var editorSessionId = 0L
+    private val swipeDeleteWordController = SwipeDeleteWordController()
+    private val swipeDeleteWordEditor = object : SwipeDeleteWordController.Editor {
+        override fun getEditorSessionId(): Long = editorSessionId
+        override fun getConnectionIdentity(): Any? =
+            inputLogic.mConnection.getConnectionIdentity()
+        override fun canSelectPreviousWord(): Boolean = inputLogic.canSelectPreviousWord()
+        override fun getPreviousWordText(): CharSequence? = inputLogic.getPreviousWordText()
+        override fun hasSelection(): Boolean = inputLogic.mConnection.hasSelection()
+        override fun getSelectionStart(): Int =
+            inputLogic.mConnection.getExpectedSelectionStart()
+        override fun getSelectionEnd(): Int = inputLogic.mConnection.getExpectedSelectionEnd()
+        override fun selectPreviousWord(): Boolean = inputLogic.selectPreviousWord()
+        override fun getSelectedText(): CharSequence? = inputLogic.mConnection.getSelectedText(0)
+        override fun restoreSelection(start: Int, end: Int) {
+            inputLogic.mConnection.setSelection(start, end)
+        }
+        override fun deleteSelectedWord() {
+            setNeutralSuggestionStrip()
+            onUpWithDeletePointerActive()
+        }
+    }
 
     private val suggestionBlacklist = SuggestionBlacklist(
         settings,
@@ -243,6 +267,8 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
     private val expandableExpandableCfg = ExpandableSuggestionBarConfiguration(true, false)
     private var expandableCfg: ExpandableSuggestionBarConfiguration = NonExpandableSuggestionBar
     override fun onStartInput() {
+        editorSessionId++
+        swipeDeleteWordController.reset()
         expandableCfg = if(helper.context.getSetting(UseExpandableSuggestionsForGeneralIME)) {
             expandableExpandableCfg
         } else {
@@ -286,6 +312,8 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
     }
 
     override fun onFinishInput() {
+        editorSessionId++
+        swipeDeleteWordController.reset()
         inputLogic.finishInput()
         dictionaryFacilitator.onFinishInput(context)
         updateSuggestionJob?.cancel()
@@ -686,13 +714,11 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         }
     }
 
-    override fun onSelectWordLeft() {
-        // Select exactly one word to the left, regardless of the backspace-mode setting.
-        // Used by the "left swipe anywhere to delete one word" gesture.
-        setNeutralSuggestionStrip()
-        if (inputLogic.mConnection.hasCursorPosition()) {
-            inputLogic.cursorLeft(-1, true, true)
-        }
+    override fun onSwipeDeleteWordStart(): Boolean =
+        swipeDeleteWordController.onStart(swipeDeleteWordEditor)
+
+    override fun onSwipeDeleteWordEnd(commit: Boolean) {
+        swipeDeleteWordController.onEnd(swipeDeleteWordEditor, commit)
     }
 
     override fun onUpWithDeletePointerActive() {

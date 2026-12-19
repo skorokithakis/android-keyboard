@@ -644,10 +644,17 @@ public class LatinIMELegacy implements KeyboardActionListener,
     }
 
     @Override
-    public void onSelectWordLeft() {
+    public boolean onSwipeDeleteWordStart() {
+        return mImeManager.getActiveIME(
+                mSettings.getCurrent()
+        ).onSwipeDeleteWordStart();
+    }
+
+    @Override
+    public void onSwipeDeleteWordEnd(boolean commit) {
         mImeManager.getActiveIME(
                 mSettings.getCurrent()
-        ).onSelectWordLeft();
+        ).onSwipeDeleteWordEnd(commit);
     }
 
     @Override

@@ -116,6 +116,54 @@ public final class InputLogic {
     public final RichInputConnection mConnection;
     private final RecapitalizeStatus mRecapitalizeStatus = new RecapitalizeStatus();
 
+    private final PreviousWordSelection.Host mPreviousWordSelectionHost =
+            new PreviousWordSelection.Host() {
+                @Override
+                public boolean hasCursorPosition() {
+                    return mConnection.hasCursorPosition();
+                }
+
+                @Override
+                public boolean hasSelection() {
+                    return mConnection.hasSelection();
+                }
+
+                @Override
+                public boolean isCodeField() {
+                    return Settings.getInstance().getCurrent().mInputAttributes.mIsCodeField;
+                }
+
+                @Override
+                public int getSelectionStart() {
+                    return mConnection.getExpectedSelectionStart();
+                }
+
+                @Override
+                public int getSelectionEnd() {
+                    return mConnection.getExpectedSelectionEnd();
+                }
+
+                @Override
+                public CharSequence getTextBeforeCursor(final int length) {
+                    return mConnection.getTextBeforeCursor(length, 0);
+                }
+
+                @Override
+                public boolean setSelection(final int start, final int end) {
+                    return mConnection.setSelection(start, end);
+                }
+
+                @Override
+                public CharSequence getSelectedText(final int flags) {
+                    return mConnection.getSelectedText(flags);
+                }
+
+                @Override
+                public void onCursorStepped(final int steps) {
+                    mIme.cursorStepped(steps, true);
+                }
+            };
+
     private int mDeleteCount;
     private long mLastKeyTime;
     public final TreeSet<Long> mCurrentlyPressedHardwareKeys = new TreeSet<>();
@@ -2962,6 +3010,26 @@ public final class InputLogic {
         if(!mConnection.hasSelection()) isRightSidePointer = false;
 
         cursorStep(steps, stepOverWords, select);
+    }
+
+    public boolean canSelectPreviousWord() {
+        return PreviousWordSelection.canSelectPreviousWord(mPreviousWordSelectionHost);
+    }
+
+    public CharSequence getPreviousWordText() {
+        return PreviousWordSelection.getPreviousWordText(mPreviousWordSelectionHost);
+    }
+
+    /**
+     * Selects the word immediately before the cursor in text order, without extending or
+     * replacing an existing selection. Returns whether a non-empty selection was set.
+     */
+    public boolean selectPreviousWord() {
+        if (!canSelectPreviousWord()) {
+            return false;
+        }
+        resetInput();
+        return PreviousWordSelection.selectPreviousWord(mPreviousWordSelectionHost);
     }
 
 

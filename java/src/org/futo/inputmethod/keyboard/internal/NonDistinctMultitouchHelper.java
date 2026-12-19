@@ -33,6 +33,20 @@ public final class NonDistinctMultitouchHelper {
     private int[] mLastCoords = CoordinateUtils.newInstance();
 
     public void processMotionEvent(final MotionEvent me, final KeyDetector keyDetector) {
+        final PointerTracker mainTracker = PointerTracker.getPointerTracker(
+                MAIN_POINTER_TRACKER_ID);
+        final int action = me.getActionMasked();
+        final int index = me.getActionIndex();
+        final long eventTime = me.getEventTime();
+        final long downTime = me.getDownTime();
+
+        if ((me.getFlags() & MotionEvent.FLAG_CANCELED) != 0) {
+            mOldPointerCount = 1;
+            injectMotionEvent(me, MotionEvent.ACTION_CANCEL, me.getX(index), me.getY(index),
+                    downTime, eventTime, mainTracker, keyDetector, false /* isSynthetic */);
+            return;
+        }
+
         final int pointerCount = me.getPointerCount();
         final int oldPointerCount = mOldPointerCount;
         mOldPointerCount = pointerCount;
@@ -42,14 +56,6 @@ public final class NonDistinctMultitouchHelper {
             return;
         }
 
-        // Use only main pointer tracker.
-        final PointerTracker mainTracker = PointerTracker.getPointerTracker(
-                MAIN_POINTER_TRACKER_ID);
-        final int action = me.getActionMasked();
-        final int index = me.getActionIndex();
-        final long eventTime = me.getEventTime();
-        final long downTime = me.getDownTime();
-
         // In single-touch.
         if (oldPointerCount == 1 && pointerCount == 1) {
             if (me.getPointerId(index) == mainTracker.mPointerId) {
@@ -57,8 +63,8 @@ public final class NonDistinctMultitouchHelper {
                 return;
             }
             // Inject a copied event.
-            injectMotionEvent(action, me.getX(index), me.getY(index), downTime, eventTime,
-                    mainTracker, keyDetector);
+            injectMotionEvent(me, action, me.getX(index), me.getY(index), downTime, eventTime,
+                    mainTracker, keyDetector, false /* isSynthetic */);
             return;
         }
 
@@ -71,8 +77,8 @@ public final class NonDistinctMultitouchHelper {
             final int y = CoordinateUtils.y(mLastCoords);
             mOldKey = mainTracker.getKeyOn(x, y);
             // Inject an artifact up event for the old key.
-            injectMotionEvent(MotionEvent.ACTION_UP, x, y, downTime, eventTime,
-                    mainTracker, keyDetector);
+            injectMotionEvent(null, MotionEvent.ACTION_UP, x, y, downTime, eventTime,
+                    mainTracker, keyDetector, true /* isSynthetic */);
             return;
         }
 
@@ -86,12 +92,12 @@ public final class NonDistinctMultitouchHelper {
             if (mOldKey != newKey) {
                 // Inject an artifact down event for the new key.
                 // An artifact up event for the new key will usually be injected as a single-touch.
-                injectMotionEvent(MotionEvent.ACTION_DOWN, x, y, downTime, eventTime,
-                        mainTracker, keyDetector);
+                injectMotionEvent(null, MotionEvent.ACTION_DOWN, x, y, downTime, eventTime,
+                        mainTracker, keyDetector, true /* isSynthetic */);
                 if (action == MotionEvent.ACTION_UP) {
                     // Inject an artifact up event for the new key also.
-                    injectMotionEvent(MotionEvent.ACTION_UP, x, y, downTime, eventTime,
-                            mainTracker, keyDetector);
+                    injectMotionEvent(null, MotionEvent.ACTION_UP, x, y, downTime, eventTime,
+                            mainTracker, keyDetector, true /* isSynthetic */);
                 }
             }
             return;
@@ -101,13 +107,34 @@ public final class NonDistinctMultitouchHelper {
                 + pointerCount + " (previously " + oldPointerCount + ")");
     }
 
-    private static void injectMotionEvent(final int action, final float x, final float y,
-            final long downTime, final long eventTime, final PointerTracker tracker,
-            final KeyDetector keyDetector) {
-        final MotionEvent me = MotionEvent.obtain(
-                downTime, eventTime, action, x, y, 0 /* metaState */);
+    private static void injectMotionEvent(final MotionEvent sourceEvent, final int action,
+            final float x, final float y, final long downTime, final long eventTime,
+            final PointerTracker tracker, final KeyDetector keyDetector,
+            final boolean isSynthetic) {
+        final MotionEvent.PointerProperties[] pointerProperties =
+                new MotionEvent.PointerProperties[1];
+        pointerProperties[0] = new MotionEvent.PointerProperties();
+        pointerProperties[0].id = tracker.mPointerId;
+        pointerProperties[0].toolType = MotionEvent.TOOL_TYPE_FINGER;
+        final MotionEvent.PointerCoords[] pointerCoords = new MotionEvent.PointerCoords[1];
+        pointerCoords[0] = new MotionEvent.PointerCoords();
+        pointerCoords[0].x = x;
+        pointerCoords[0].y = y;
+        pointerCoords[0].pressure = 1.0f;
+        pointerCoords[0].size = 1.0f;
+        final int metaState = sourceEvent != null ? sourceEvent.getMetaState() : 0;
+        final int buttonState = sourceEvent != null ? sourceEvent.getButtonState() : 0;
+        final float xPrecision = sourceEvent != null ? sourceEvent.getXPrecision() : 1.0f;
+        final float yPrecision = sourceEvent != null ? sourceEvent.getYPrecision() : 1.0f;
+        final int deviceId = sourceEvent != null ? sourceEvent.getDeviceId() : 0;
+        final int edgeFlags = sourceEvent != null ? sourceEvent.getEdgeFlags() : 0;
+        final int source = sourceEvent != null ? sourceEvent.getSource() : 0;
+        final int flags = (!isSynthetic && sourceEvent != null) ? sourceEvent.getFlags() : 0;
+        final MotionEvent me = MotionEvent.obtain(downTime, eventTime, action, 1,
+                pointerProperties, pointerCoords, metaState, buttonState, xPrecision, yPrecision,
+                deviceId, edgeFlags, source, flags);
         try {
-            tracker.processMotionEvent(me, keyDetector);
+            tracker.processMotionEvent(me, keyDetector, isSynthetic);
         } finally {
             me.recycle();
         }

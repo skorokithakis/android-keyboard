@@ -63,7 +63,8 @@ class ActionInputTransactionIME(val helper: IMEHelper) : IMEInterface, ActionInp
     override fun onCustomRequest(requestCode: Int): Boolean = false
     override fun onMovePointer(steps: Int, stepOverWords: Boolean, select: Boolean?) {}
     override fun onMoveDeletePointer(steps: Int) {}
-    override fun onSelectWordLeft() {}
+    override fun onSwipeDeleteWordStart(): Boolean = false
+    override fun onSwipeDeleteWordEnd(commit: Boolean) {}
     override fun onUpWithDeletePointerActive() {}
     override fun onUpWithPointerActive() {}
     override fun onSwipeLanguage(direction: Int) {}

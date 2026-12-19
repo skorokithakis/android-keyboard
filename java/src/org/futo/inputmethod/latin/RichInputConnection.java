@@ -38,6 +38,7 @@ import org.futo.inputmethod.latin.common.UnicodeSurrogate;
 import org.futo.inputmethod.latin.common.StringUtils;
 import org.futo.inputmethod.latin.inputlogic.InputLogic;
 import org.futo.inputmethod.latin.inputlogic.PrivateCommandPerformer;
+import org.futo.inputmethod.latin.inputlogic.WordBoundaryUtils;
 import org.futo.inputmethod.latin.settings.Settings;
 import org.futo.inputmethod.latin.settings.SettingsValues;
 import org.futo.inputmethod.latin.settings.SpacingAndPunctuations;
@@ -149,6 +150,12 @@ public final class RichInputConnection implements PrivateCommandPerformer {
 
     public boolean isConnected() {
         return mIC != null;
+    }
+
+    @Nullable
+    public Object getConnectionIdentity() {
+        updateConnection();
+        return mIC;
     }
 
     private void updateConnection() {
@@ -1304,12 +1311,6 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         return steps;
     }
 
-    private int getCharacterClass(char c) {
-        if(Character.isLetter(c) || c == '_' || Character.isDigit(c) || c == '\'') return 1;
-        else if(Character.isWhitespace(c)) return 2;
-        else return 3;
-    }
-
     /**
      * Gets number of steps needed to step by a whole word
      * @param direction direction to step, only sign is checked
@@ -1317,66 +1318,24 @@ public final class RichInputConnection implements PrivateCommandPerformer {
      * @return number of characters to step
      */
     public int getWordBoundarySteps(int direction, boolean rightSidePointer) {
-        int steps = 0;
         if (direction < 0) {
-            CharSequence charsBeforeCursor = !rightSidePointer && hasSelection() ?
+            final CharSequence charsBeforeCursor = !rightSidePointer && hasSelection() ?
                     getSelectedText(0) :
                     getTextBeforeCursor(64, 0);
-
-            if (charsBeforeCursor != null) {
-                int i = charsBeforeCursor.length() - 1;
-
-                // Skip trailing whitespace
-                while (i >= 0 && Character.isWhitespace(charsBeforeCursor.charAt(i))) {
-                    i--;
-                    steps--;
-                }
-
-                // Find the last word boundary
-                int charClass = i >= 0 ? getCharacterClass(charsBeforeCursor.charAt(i)) : -1;
-                while (i >= 0 && getCharacterClass(charsBeforeCursor.charAt(i)) == charClass) {
-                    i--;
-                    steps--;
-                }
-
-                if(!rightSidePointer) {
-                    // Skip initial whitespace
-                    while (i >= 0 && Character.isWhitespace(charsBeforeCursor.charAt(i))) {
-                        i--;
-                        steps--;
-                    }
-                }
-            }
+            return charsBeforeCursor != null
+                    ? WordBoundaryUtils.getWordBoundaryStepsBeforeCursor(
+                            charsBeforeCursor, !rightSidePointer)
+                    : 0;
         } else if (direction > 0) {
-            CharSequence charsAfterCursor = rightSidePointer && hasSelection() ?
+            final CharSequence charsAfterCursor = rightSidePointer && hasSelection() ?
                     getSelectedText(0) :
                     getTextAfterCursor(64, 0);
-            if (charsAfterCursor != null) {
-                int i = 0;
-
-                // Skip initial whitespace
-                while (i < charsAfterCursor.length() && Character.isWhitespace(charsAfterCursor.charAt(i))) {
-                    i++;
-                    steps++;
-                }
-
-                // Find the first word boundary
-                int charClass = i < charsAfterCursor.length() ? getCharacterClass(charsAfterCursor.charAt(i)) : -1;
-                while (i < charsAfterCursor.length() && getCharacterClass(charsAfterCursor.charAt(i)) == charClass) {
-                    i++;
-                    steps++;
-                }
-
-                if(rightSidePointer) {
-                    // Skip trailing whitespace
-                    while (i < charsAfterCursor.length() && Character.isWhitespace(charsAfterCursor.charAt(i))) {
-                        i++;
-                        steps++;
-                    }
-                }
-            }
+            return charsAfterCursor != null
+                    ? WordBoundaryUtils.getWordBoundaryStepsAfterCursor(
+                            charsAfterCursor, rightSidePointer)
+                    : 0;
         }
-        return steps;
+        return 0;
     }
 
     public StringBuilder getComposingTextForDebug() {
