@@ -152,6 +152,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private int mStartY;
     private long mStartTime;
     private boolean mStartedOnFastLongPress;
+    // Latched for the whole stroke, unlike mStartedOnFastLongPress which is cleared once the
+    // popup opens. If the popup is then dismissed by sliding out of it, the stroke continues
+    // here and must still not turn into a word deletion.
+    private boolean mStartedOnSwipeDeleteExemptKey;
     private boolean mCursorMoved = false;
     private boolean mProgressReported = false;
     private final LeftSwipeDeleteWordGesture mLeftSwipeDeleteWord =
@@ -790,6 +794,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mLeftSwipeDeleteWord.reset();
             mIsSlidingCursor = key.getCode() == Constants.CODE_DELETE || key.getCode() == Constants.CODE_SPACE;
             mIsFlickingKey = !mIsSlidingCursor && key.getHasFlick();
+            mStartedOnSwipeDeleteExemptKey = mIsFlickingKey || key.isFastLongPress();
             mFlickDirection = key.flickDirection(0, 0);
             mCurrentKey = key;
         }
@@ -1002,8 +1007,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // Mirror direction for RTL: in RTL, swiping right (toward line start) triggers the
         // delete, so we negate dx before checking. Handle an active swipe before spacebar and
         // backspace so subsequent moves are always consumed by the swipe.
+        // Flick keys and fast-more-keys keys (e.g. the alternative period key) use a sideways
+        // swipe to pick a character, such as swiping left on period for a comma. The delete
+        // check runs before their popup or flick handling, so it would steal that swipe.
         final boolean canStartSwipeDeleteWord = !sInGesture && !settingsValues.mGestureInputEnabled
                 && !mIsSlidingCursor
+                && !mStartedOnSwipeDeleteExemptKey
                 && settingsValues.mDeleteWordSwipeEnabled
                 && mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard();
         if (mLeftSwipeDeleteWord.onMove(x - mStartX, y - mStartY, sPointerBigStep,
