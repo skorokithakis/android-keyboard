@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="english_ime_name">מקלדת FUTO (Personal)</string>
+    <string name="spell_checker_service_name">בודק איות (Personal)</string>
+    <string name="english_ime_settings">הגדרות מקלדת FUTO (Personal)</string>
+    <string name="android_spell_checker_settings">הגדרות בודק איות (Personal)</string>
+</resources>

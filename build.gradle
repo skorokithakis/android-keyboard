@@ -353,7 +353,7 @@ android {
         unstable {
             java.srcDirs = ['common/src', 'java/src', 'java/stable/java']
             manifest.srcFile 'java/stable/AndroidManifest.xml'
-            res.srcDirs = ['java/unstable/res', translationsWithoutEngValues('translations/devbuild')]
+            res.srcDirs = ['java/unstable/res']
         }
 
         androidTest {

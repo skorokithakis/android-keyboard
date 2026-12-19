@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="english_ime_name">FUTO tipkovnica (Personal)</string>
+    <string name="spell_checker_service_name">FUTO preverjanje črkovanja (Personal)</string>
+    <string name="english_ime_settings">FUTO nastavitve tipkovnice (Personal)</string>
+    <string name="android_spell_checker_settings">FUTO nastavitve preverjanja črkovanja (Personal)</string>
+</resources>

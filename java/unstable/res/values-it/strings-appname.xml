@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="english_ime_name">Tastiera FUTO (Personal)</string>
+    <string name="spell_checker_service_name">Controllo Ortografico FUTO (Personal)</string>
+    <string name="english_ime_settings">Impostazioni Tastiera FUTO (Personal)</string>
+    <string name="android_spell_checker_settings">Impostazioni Controllo Ortografico FUTO (Personal)</string>
+</resources>

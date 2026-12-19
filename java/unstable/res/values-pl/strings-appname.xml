@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="english_ime_name">Klawiatura FUTO (Personal)</string>
+    <string name="spell_checker_service_name">Korektor pisowni FUTO (Personal)</string>
+    <string name="english_ime_settings">Ustawienia klawiatury FUTO (Personal)</string>
+    <string name="android_spell_checker_settings">Ustawienia korektora pisowni FUTO (Personal)</string>
+</resources>

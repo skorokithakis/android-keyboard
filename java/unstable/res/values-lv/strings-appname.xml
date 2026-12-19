@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="english_ime_name">FUTO Tastatūra (Personal)</string>
+    <string name="spell_checker_service_name">FUTO Pareizrakstība (Personal)</string>
+    <string name="english_ime_settings">FUTO Tastatūras Iestatījumi (Personal)</string>
+    <string name="android_spell_checker_settings">FUTO Pareizrakstības Iestatījumi (Personal)</string>
+</resources>

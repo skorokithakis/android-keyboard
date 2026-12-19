@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="english_ime_name">FUTO Tastatura (Personal)</string>
+    <string name="spell_checker_service_name">FUTO Kontrolor Pravopisa (Personal)</string>
+    <string name="english_ime_settings">FUTO Podešavanja Tastature (Personal)</string>
+    <string name="android_spell_checker_settings">FUTO Podešavanja Kontrole Pravopisa (Personal)</string>
+</resources>

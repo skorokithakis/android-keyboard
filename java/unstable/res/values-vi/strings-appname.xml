@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="english_ime_name">Bàn phím FUTO (Personal)</string>
+    <string name="spell_checker_service_name">Trình kiểm tra Chính tả FUTO (Personal)</string>
+    <string name="english_ime_settings">Cài đặt Bàn phím FUTO (Personal)</string>
+    <string name="android_spell_checker_settings">Cài đặt Trình kiểm tra Chính tả FUTO (Personal)</string>
+</resources>
