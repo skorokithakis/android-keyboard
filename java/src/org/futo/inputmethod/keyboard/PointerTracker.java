@@ -105,6 +105,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     // Move this threshold to resource.
     // TODO: Device specific parameter would be better for device specific hack?
     private static final float PHANTOM_SUDDEN_MOVE_THRESHOLD = 0.25f; // in keyWidth
+    // Slides shorter than this fraction of a language-swipe step still count as a space tap.
+    private static final float SPACEBAR_LANGUAGE_SWIPE_THRESHOLD = 0.25f;
 
     private static final ArrayList<PointerTracker> sTrackers = new ArrayList<>();
     private static final PointerTrackerQueue sPointerTrackerQueue = new PointerTrackerQueue();
@@ -994,6 +996,27 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
+    private boolean isLanguageSpacebarSwipe(final SettingsValues settingsValues) {
+        return settingsValues.mSpacebarSwipeMode == Settings.SPACEBAR_MODE_LANGUAGE
+                && !mSpacebarLongPressed;
+    }
+
+    private float computeSpacebarSwipeProgress(final Key spaceKey,
+            final SettingsValues settingsValues, final int x, final int y) {
+        int pointerStep = sPointerStep;
+        boolean useY = false;
+        if (isLanguageSpacebarSwipe(settingsValues)) {
+            // The language-switch step distance is user-configurable in dp. The
+            // widthPixels*3/2 clamp is a safety bound for narrow screens.
+            final DisplayMetrics displayMetrics = Resources.getSystem().getDisplayMetrics();
+            pointerStep = Integer.min(
+                    (int)(settingsValues.mSpacebarLanguageSwipeStepDp * displayMetrics.density),
+                    displayMetrics.widthPixels * 3 / 2);
+            useY = spaceKey.getUseVerticalSwipe();
+        }
+        return ((useY ? -y : x) - (useY ? -mStartY : mStartX)) / ((float)pointerStep);
+    }
+
     private void onMoveEventInternal(final int x, final int y, final long eventTime) {
         final int lastX = mLastX;
         final int lastY = mLastY;
@@ -1028,36 +1051,20 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                         || (!mSpacebarLongPressed && settingsValues.mSpacebarSwipeMode != Settings.SPACEBAR_MODE_OFF);
 
             if(allowedBySettings) {
-                int pointerStep = sPointerStep;
-                boolean useY = false;
-                if (settingsValues.mSpacebarSwipeMode == Settings.SPACEBAR_MODE_LANGUAGE && !mSpacebarLongPressed) {
-                    // The language-switch step distance is user-configurable in dp. The
-                    // widthPixels*3/2 clamp is a safety bound for narrow screens.
-                    final DisplayMetrics displayMetrics =
-                            Resources.getSystem().getDisplayMetrics();
-                    pointerStep = Integer.min(
-                            (int)(settingsValues.mSpacebarLanguageSwipeStepDp * displayMetrics.density),
-                            displayMetrics.widthPixels * 3 / 2
-                    );
-                    useY = oldKey.getUseVerticalSwipe();
-                }
-
-
-                float stepProgress = ((useY ? -y : x) - (useY ? -mStartY : mStartX)) / ((float)pointerStep);
-                int steps = (int)stepProgress;
+                final boolean isLanguageSwipe = isLanguageSpacebarSwipe(settingsValues);
+                final float stepProgress = computeSpacebarSwipeProgress(oldKey, settingsValues, x, y);
+                final int steps = (int)stepProgress;
                 final int swipeIgnoreTime = settingsValues.mKeyLongpressTimeout / MULTIPLIER_FOR_LONG_PRESS_TIMEOUT_IN_SLIDING_INPUT;
-                if (mStartTime + swipeIgnoreTime < System.currentTimeMillis()) {
-                    if (settingsValues.mSpacebarSwipeMode == Settings.SPACEBAR_MODE_LANGUAGE && !mSpacebarLongPressed) {
-                        if(mProgressReported || Math.abs(stepProgress) > 0.25f) {
-                            sListener.onSwipeLanguageProgress(stepProgress);
-                            mProgressReported = true;
-                            mCursorMoved = true;
-                        }
-                    } else if(steps != 0) {
+                if (isLanguageSwipe) {
+                    if(mProgressReported || Math.abs(stepProgress) > SPACEBAR_LANGUAGE_SWIPE_THRESHOLD) {
+                        sListener.onSwipeLanguageProgress(stepProgress);
+                        mProgressReported = true;
                         mCursorMoved = true;
-                        mStartX += steps * pointerStep;
-                        sListener.onMovePointer(steps);
                     }
+                } else if (mStartTime + swipeIgnoreTime < System.currentTimeMillis() && steps != 0) {
+                    mCursorMoved = true;
+                    mStartX += steps * sPointerStep;
+                    sListener.onMovePointer(steps);
                 }
 
                 mLastX = x;
@@ -1203,6 +1210,21 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // Release the last pressed key.
         setReleasedKeyGraphics(currentKey, true /* withAnimation */);
 
+        final SettingsValues settingsValues = Settings.getInstance().getCurrent();
+        // A fast flick can lift before any move event is processed, so the lift position is the
+        // only record of the swipe. Only trust it for a real lift on a still-tracked pointer, so
+        // synthetic ups (multi-touch, phantom) and canceled tracking keep their old behaviour.
+        if (isActualPointerLift && !mIsTrackingForActionDisabled && !sInGesture
+                && mIsSlidingCursor
+                && currentKey != null && currentKey.getCode() == Constants.CODE_SPACE
+                && isLanguageSpacebarSwipe(settingsValues)) {
+            final float stepProgress = computeSpacebarSwipeProgress(currentKey, settingsValues, x, y);
+            if (mProgressReported || Math.abs(stepProgress) > SPACEBAR_LANGUAGE_SWIPE_THRESHOLD) {
+                sListener.onSwipeLanguageProgress(stepProgress);
+                mProgressReported = true;
+                mCursorMoved = true;
+            }
+        }
         if(mProgressReported) {
             sListener.onSwipeLanguageReleased();
             mProgressReported = false;
