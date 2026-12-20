@@ -31,13 +31,19 @@ public class SwipeDeleteWordDispatchTest {
         }
     }
 
+    private static void startLeftSwipe(final LeftSwipeDeleteWordGesture gesture,
+            final ControllerListener listener) {
+        assertFalse(gesture.onMove(-THRESHOLD / 2, 0, THRESHOLD, false, true, listener));
+        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+    }
+
     @Test
     public void ltrSwipeDeletesWordOnlyOnActualLift() {
         final FakeWordDeleteEditor editor = new FakeWordDeleteEditor("hello world", 11);
         final ControllerListener listener = new ControllerListener(editor);
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
 
-        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        startLeftSwipe(gesture, listener);
         assertEquals("hello world", editor.mText.toString());
         gesture.onActualLift(listener);
         assertEquals("hello ", editor.mText.toString());
@@ -50,7 +56,10 @@ public class SwipeDeleteWordDispatchTest {
         final ControllerListener listener = new ControllerListener(editor);
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
 
+        assertFalse(gesture.onMove(-THRESHOLD / 2, 0, THRESHOLD, true, true, listener));
         assertFalse(gesture.onMove(-THRESHOLD, 0, THRESHOLD, true, true, listener));
+        gesture.reset();
+        assertFalse(gesture.onMove(THRESHOLD / 2, 0, THRESHOLD, true, true, listener));
         assertTrue(gesture.onMove(THRESHOLD, 0, THRESHOLD, true, true, listener));
         gesture.onActualLift(listener);
         assertEquals("مرحبا ", editor.mText.toString());
@@ -62,7 +71,7 @@ public class SwipeDeleteWordDispatchTest {
         final ControllerListener listener = new ControllerListener(editor);
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
 
-        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        startLeftSwipe(gesture, listener);
         gesture.onCancel(listener);
         gesture.onActualLift(listener);
 
@@ -76,7 +85,7 @@ public class SwipeDeleteWordDispatchTest {
         final ControllerListener listener = new ControllerListener(editor);
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
 
-        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        startLeftSwipe(gesture, listener);
         gesture.onSyntheticLift(listener);
         gesture.onActualLift(listener);
 
@@ -90,7 +99,7 @@ public class SwipeDeleteWordDispatchTest {
         final ControllerListener listener = new ControllerListener(editor);
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
 
-        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        startLeftSwipe(gesture, listener);
         editor.setSelectionRange(5, 5);
         gesture.onActualLift(listener);
 
@@ -105,7 +114,7 @@ public class SwipeDeleteWordDispatchTest {
         final ControllerListener listener = new ControllerListener(editor);
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
 
-        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        startLeftSwipe(gesture, listener);
         editor.mText.replace(0, editor.mText.length(), "hello earth");
         gesture.onActualLift(listener);
 

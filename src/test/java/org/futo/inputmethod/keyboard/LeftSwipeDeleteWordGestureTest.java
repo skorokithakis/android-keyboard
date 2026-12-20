@@ -28,11 +28,18 @@ public class LeftSwipeDeleteWordGestureTest {
         }
     }
 
+    private static void startContinuousSwipe(final LeftSwipeDeleteWordGesture gesture,
+            final RecordingListener listener) {
+        assertFalse(gesture.onMove(-THRESHOLD / 2, 0, THRESHOLD, false, true, listener));
+        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+    }
+
     @Test
     public void qualifyingMoveStartsGestureAndConsumesLaterMoves() {
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
         final RecordingListener listener = new RecordingListener();
 
+        assertFalse(gesture.onMove(-THRESHOLD / 2, 0, THRESHOLD, false, true, listener));
         assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
         assertTrue(gesture.isActive());
         assertEquals(1, listener.mStartCount);
@@ -46,9 +53,82 @@ public class LeftSwipeDeleteWordGestureTest {
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
         final RecordingListener listener = new RecordingListener();
 
+        assertFalse(gesture.onMove(THRESHOLD / 2, 0, THRESHOLD, false, true, listener));
         assertFalse(gesture.onMove(THRESHOLD, 0, THRESHOLD, false, true, listener));
         assertFalse(gesture.isActive());
         assertFalse(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, false, listener));
+        assertEquals(0, listener.mStartCount);
+    }
+
+    @Test
+    public void singleJumpBetweenTapsDoesNotStartGesture() {
+        final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
+        final RecordingListener listener = new RecordingListener();
+
+        assertFalse(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        assertEquals(0, listener.mStartCount);
+
+        gesture.reset();
+        assertFalse(gesture.onMove(-THRESHOLD * 2, 0, THRESHOLD, false, true, listener));
+        assertEquals(0, listener.mStartCount);
+    }
+
+    @Test
+    public void jitterAroundJumpEndpointsDoesNotStartGesture() {
+        final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
+        final RecordingListener listener = new RecordingListener();
+
+        assertFalse(gesture.onMove(-1, 0, THRESHOLD, false, true, listener));
+        assertFalse(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        assertFalse(gesture.onMove(-THRESHOLD + 1, 0, THRESHOLD, false, true, listener));
+        assertEquals(0, listener.mStartCount);
+
+        gesture.reset();
+        assertFalse(gesture.onMove(1, 0, THRESHOLD, false, true, listener));
+        assertFalse(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        assertFalse(gesture.onMove(-THRESHOLD - 1, 0, THRESHOLD, false, true, listener));
+        assertEquals(0, listener.mStartCount);
+    }
+
+    @Test
+    public void sparseUnevenMovementStartsGesture() {
+        final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
+        final RecordingListener listener = new RecordingListener();
+
+        assertFalse(gesture.onMove(-18, 0, THRESHOLD, false, true, listener));
+        assertTrue(gesture.onMove(-36, 0, THRESHOLD, false, true, listener));
+        assertEquals(1, listener.mStartCount);
+    }
+
+    @Test
+    public void unequalProgressStartsGesture() {
+        final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
+        final RecordingListener listener = new RecordingListener();
+
+        assertFalse(gesture.onMove(-24, 0, THRESHOLD, false, true, listener));
+        assertTrue(gesture.onMove(-36, 0, THRESHOLD, false, true, listener));
+        assertEquals(1, listener.mStartCount);
+    }
+
+    @Test
+    public void nearOriginClearsIntermediateEvidence() {
+        final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
+        final RecordingListener listener = new RecordingListener();
+
+        assertFalse(gesture.onMove(-18, 0, THRESHOLD, false, true, listener));
+        assertFalse(gesture.onMove(-1, 0, THRESHOLD, false, true, listener));
+        assertFalse(gesture.onMove(-36, 0, THRESHOLD, false, true, listener));
+        assertEquals(0, listener.mStartCount);
+    }
+
+    @Test
+    public void resetClearsContinuityState() {
+        final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
+        final RecordingListener listener = new RecordingListener();
+
+        assertFalse(gesture.onMove(-THRESHOLD / 2, 0, THRESHOLD, false, true, listener));
+        gesture.reset();
+        assertFalse(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
         assertEquals(0, listener.mStartCount);
     }
 
@@ -58,6 +138,7 @@ public class LeftSwipeDeleteWordGestureTest {
         final RecordingListener listener = new RecordingListener();
         listener.mAllowStart = false;
 
+        assertFalse(gesture.onMove(-THRESHOLD / 2, 0, THRESHOLD, false, true, listener));
         assertFalse(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
         assertFalse(gesture.isActive());
         assertEquals(1, listener.mStartCount);
@@ -67,7 +148,7 @@ public class LeftSwipeDeleteWordGestureTest {
     public void actualLiftCommitsWhenGestureIsActive() {
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
         final RecordingListener listener = new RecordingListener();
-        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        startContinuousSwipe(gesture, listener);
 
         gesture.onActualLift(listener);
         assertFalse(gesture.isActive());
@@ -82,7 +163,7 @@ public class LeftSwipeDeleteWordGestureTest {
     public void cancelDoesNotCommitDeletion() {
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
         final RecordingListener listener = new RecordingListener();
-        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        startContinuousSwipe(gesture, listener);
 
         gesture.onCancel(listener);
         assertFalse(gesture.isActive());
@@ -97,7 +178,7 @@ public class LeftSwipeDeleteWordGestureTest {
     public void syntheticLiftDoesNotCommitDeletion() {
         final LeftSwipeDeleteWordGesture gesture = new LeftSwipeDeleteWordGesture();
         final RecordingListener listener = new RecordingListener();
-        assertTrue(gesture.onMove(-THRESHOLD, 0, THRESHOLD, false, true, listener));
+        startContinuousSwipe(gesture, listener);
 
         gesture.onSyntheticLift(listener);
         assertFalse(gesture.isActive());

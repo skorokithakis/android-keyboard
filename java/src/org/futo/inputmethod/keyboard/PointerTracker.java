@@ -760,6 +760,16 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mSwipeDownCloseEligible = false;
         mSwipeUpShiftEligible = false;
         mVerticalSwipeAction = SWIPE_VERTICAL_NONE;
+        mStartX = x;
+        mStartY = y;
+        mStartTime = System.currentTimeMillis();
+        mStartedOnFastLongPress = false;
+        mSpacebarLongPressed = false;
+        mLeftSwipeDeleteWord.reset();
+        mIsSlidingCursor = false;
+        mIsFlickingKey = false;
+        mStartedOnSwipeDeleteExemptKey = true;
+        mFlickDirection = null;
         Key key = onDownKey(x, y, eventTime);
         // Key selection by dragging finger is allowed when 1) key selection by dragging finger is
         // enabled by configuration, 2) this pointer starts dragging from modifier key, or 3) this
@@ -796,13 +806,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             startLongPressTimer(key);
             setPressedKeyGraphics(key, eventTime);
 
-            mStartX = x;
-            mStartY = y;
-            mStartTime = System.currentTimeMillis();
             mStartedOnFastLongPress = key.isFastLongPress();
-            mSpacebarLongPressed = false;
-
-            mLeftSwipeDeleteWord.reset();
             mIsSlidingCursor = key.getCode() == Constants.CODE_DELETE || key.getCode() == Constants.CODE_SPACE;
             mIsFlickingKey = !mIsSlidingCursor && key.getHasFlick();
             mStartedOnSwipeDeleteExemptKey = mIsFlickingKey || key.isFastLongPress();
@@ -873,6 +877,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (mIsTrackingForActionDisabled) {
             return;
         }
+
+        processSwipeDeleteWordHistoricalPoints(me);
 
         if (sGestureEnabler.shouldHandleGesture() && me != null) {
             // Add historical points to gesture path.
@@ -1016,6 +1022,38 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
+    private boolean canStartSwipeDeleteWord(final SettingsValues settingsValues) {
+        return mVerticalSwipeAction == SWIPE_VERTICAL_NONE
+                && !sInGesture && !settingsValues.mGestureInputEnabled
+                && !mIsSlidingCursor
+                && !mStartedOnSwipeDeleteExemptKey
+                && settingsValues.mDeleteWordSwipeEnabled
+                && mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard();
+    }
+
+    private void processSwipeDeleteWordHistoricalPoints(final MotionEvent me) {
+        if (me == null || isShowingMoreKeysPanel() || mLeftSwipeDeleteWord.isActive()) {
+            return;
+        }
+        final SettingsValues settingsValues = Settings.getInstance().getCurrent();
+        if (!canStartSwipeDeleteWord(settingsValues)) {
+            return;
+        }
+        final int pointerIndex = me.findPointerIndex(mPointerId);
+        if (pointerIndex < 0) {
+            return;
+        }
+        final int historicalSize = me.getHistorySize();
+        for (int h = 0; h < historicalSize; h++) {
+            final int historicalX = (int)me.getHistoricalX(pointerIndex, h);
+            final int historicalY = (int)me.getHistoricalY(pointerIndex, h);
+            if (mLeftSwipeDeleteWord.onMove(historicalX - mStartX, historicalY - mStartY,
+                    sPointerBigStep, settingsValues.mIsRTL, true, mSwipeDeleteWordListener)) {
+                return;
+            }
+        }
+    }
+
     private boolean isLanguageSpacebarSwipe(final SettingsValues settingsValues) {
         return settingsValues.mSpacebarSwipeMode == Settings.SPACEBAR_MODE_LANGUAGE
                 && !mSpacebarLongPressed;
@@ -1068,15 +1106,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // Flick keys and fast-more-keys keys (e.g. the alternative period key) use a sideways
         // swipe to pick a character, such as swiping left on period for a comma. The delete
         // check runs before their popup or flick handling, so it would steal that swipe.
-        final boolean canStartSwipeDeleteWord = !sInGesture && !settingsValues.mGestureInputEnabled
-                && !mIsSlidingCursor
-                && !mStartedOnSwipeDeleteExemptKey
-                && settingsValues.mDeleteWordSwipeEnabled
-                && mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard();
+        final boolean swipeDeleteWordAllowed = canStartSwipeDeleteWord(settingsValues);
         final int deltaX = x - mStartX;
         final int deltaY = y - mStartY;
         if (mLeftSwipeDeleteWord.onMove(deltaX, deltaY, sPointerBigStep,
-                settingsValues.mIsRTL, canStartSwipeDeleteWord, mSwipeDeleteWordListener)) {
+                settingsValues.mIsRTL, swipeDeleteWordAllowed, mSwipeDeleteWordListener)) {
             mCursorMoved = true;
             mLastX = x;
             mLastY = y;

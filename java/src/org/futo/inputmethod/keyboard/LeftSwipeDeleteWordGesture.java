@@ -25,6 +25,8 @@ final class LeftSwipeDeleteWordGesture {
     }
 
     private boolean mActive;
+    private boolean mHasIntermediatePoint;
+    private int mIntermediateDeltaX;
 
     boolean isActive() {
         return mActive;
@@ -65,14 +67,35 @@ final class LeftSwipeDeleteWordGesture {
         if (mActive) {
             return true;
         }
-        if (!canStart || !isQualifyingSwipe(deltaX, deltaY, threshold, isRtl)) {
+        if (!canStart) {
             return false;
         }
-        if (!listener.onStart()) {
+        final int meaningfulMovement = Math.max(1, threshold / 4);
+        final int directionalX = isRtl ? -deltaX : deltaX;
+        if (directionalX > -meaningfulMovement) {
+            mHasIntermediatePoint = false;
             return false;
         }
-        mActive = true;
-        return true;
+        // Require an intermediate sample with meaningful movement on both sides so a single
+        // jump between taps, including jitter at either endpoint, cannot qualify.
+        if (mHasIntermediatePoint) {
+            final int intermediateDirectionalX = isRtl ? -mIntermediateDeltaX : mIntermediateDeltaX;
+            final boolean hasMovementOnBothSides =
+                    directionalX <= intermediateDirectionalX - meaningfulMovement;
+            if (hasMovementOnBothSides
+                    && isQualifyingSwipe(deltaX, deltaY, threshold, isRtl)) {
+                if (!listener.onStart()) {
+                    return false;
+                }
+                mActive = true;
+                return true;
+            }
+        }
+        if (!mHasIntermediatePoint && directionalX <= -meaningfulMovement) {
+            mHasIntermediatePoint = true;
+            mIntermediateDeltaX = deltaX;
+        }
+        return false;
     }
 
     void onActualLift(final Listener listener) {
@@ -101,5 +124,7 @@ final class LeftSwipeDeleteWordGesture {
 
     void reset() {
         mActive = false;
+        mHasIntermediatePoint = false;
+        mIntermediateDeltaX = 0;
     }
 }

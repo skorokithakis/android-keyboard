@@ -118,6 +118,7 @@ class PointerTrackerSwipeReleaseTest {
             val gesture = getField(tracker, "mLeftSwipeDeleteWord") as LeftSwipeDeleteWordGesture
             val gestureListener =
                 getField(tracker, "mSwipeDeleteWordListener") as LeftSwipeDeleteWordGesture.Listener
+            assertFalse(gesture.onMove(-16, 0, 32, false, true, gestureListener))
             assertTrue(gesture.onMove(-32, 0, 32, false, true, gestureListener))
             assertEquals(1, listener.swipeStartCount)
 
