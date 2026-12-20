@@ -117,7 +117,8 @@ public final class Suggest {
             final WordComposer wordComposer, final SuggestionResults results,
             final int trailingSingleQuotesCount, final Locale defaultLocale) {
         final boolean shouldMakeSuggestionsAllUpperCase = wordComposer.isAllUpperCase()
-                && !wordComposer.isResumed();
+                && (!wordComposer.isResumed()
+                        || wordComposer.getCaseOverride() == WordComposer.CASE_OVERRIDE_ALL);
         final boolean isOnlyFirstCharCapitalized =
                 wordComposer.isOrWillBeOnlyFirstCharCapitalized();
 
@@ -165,6 +166,8 @@ public final class Suggest {
             final float autoCorrectionThreshold, final boolean numberRowActive
     ) {
         final String typedWordString = wordComposer.getTypedWord();
+        final String typedWordWithCaseOverride =
+                wordComposer.getTypedWordWithCaseOverride(locale);
         final int trailingSingleQuotesCount =
                 StringUtils.getTrailingSingleQuotesCount(typedWordString);
         final String consideredWord = trailingSingleQuotesCount > 0
@@ -180,7 +183,7 @@ public final class Suggest {
         for (final SuggestedWordInfo info : suggestionsContainer) {
             // Search for the best dictionary, defined as the first one with the highest match
             // quality we can find.
-            if (!foundInDictionary && typedWordString.equals(info.mWord)) {
+            if (!foundInDictionary && typedWordWithCaseOverride.equals(info.mWord)) {
                 // Use this source if the old match had lower quality than this match
                 sourceDictionaryOfRemovedWord = info.mSourceDict;
                 foundInDictionary = true;
@@ -274,20 +277,20 @@ public final class Suggest {
             }
         }
 
-        final SuggestedWordInfo typedWordInfo = new SuggestedWordInfo(typedWordString,
+        final SuggestedWordInfo typedWordInfo = new SuggestedWordInfo(typedWordWithCaseOverride,
                 "" /* prevWordsContext */, SuggestedWordInfo.MAX_SCORE,
                 SuggestedWordInfo.KIND_TYPED,
                 null == sourceDictionaryOfRemovedWord ? Dictionary.DICTIONARY_USER_TYPED
                         : sourceDictionaryOfRemovedWord,
                 SuggestedWordInfo.NOT_AN_INDEX /* indexOfTouchPointOfSecondWord */,
                 SuggestedWordInfo.NOT_A_CONFIDENCE /* autoCommitFirstWordConfidence */);
-        if (!TextUtils.isEmpty(typedWordString)) {
+        if (!TextUtils.isEmpty(typedWordWithCaseOverride)) {
             suggestionsContainer.add(0, typedWordInfo);
         }
 
         final ArrayList<SuggestedWordInfo> suggestionsList;
         if (DBG && !suggestionsContainer.isEmpty()) {
-            suggestionsList = getSuggestionsInfoListWithDebugInfo(typedWordString,
+            suggestionsList = getSuggestionsInfoListWithDebugInfo(typedWordWithCaseOverride,
                     suggestionsContainer);
         } else {
             suggestionsList = suggestionsContainer;
@@ -467,7 +470,7 @@ public final class Suggest {
                 || -1 == info.mWord.indexOf(Constants.CODE_SPACE);
     }
 
-    /* package for test */ static SuggestedWordInfo getTransformedSuggestedWordInfo(
+    public static SuggestedWordInfo getTransformedSuggestedWordInfo(
             final SuggestedWordInfo wordInfo, final Locale locale, final boolean isAllUpperCase,
             final boolean isOnlyFirstCharCapitalized, final int trailingSingleQuotesCount) {
         final StringBuilder sb = new StringBuilder(wordInfo.mWord.length());

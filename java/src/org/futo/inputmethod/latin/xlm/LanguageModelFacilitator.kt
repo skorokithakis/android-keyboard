@@ -24,6 +24,7 @@ import org.futo.inputmethod.latin.Suggest
 import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.SuggestionBlacklist
+import org.futo.inputmethod.latin.WordComposer
 import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.inputlogic.InputLogic
 import org.futo.inputmethod.latin.settings.Settings
@@ -242,7 +243,7 @@ public class LanguageModelFacilitator(
             14, values.ngramContext.isBeginningOfSentenceContext, false)
 
 
-        val reweightedSuggestions = lmSuggestions.mapIndexedNotNull { i, it ->
+        var reweightedSuggestions = lmSuggestions.mapIndexedNotNull { i, it ->
             if(transformerWeight == Float.NEGATIVE_INFINITY) { null } else {
                 SuggestedWordInfo(
                     it.mWord,
@@ -255,6 +256,24 @@ public class LanguageModelFacilitator(
                     it.mAutoCommitFirstWordConfidence
                 ).apply {
                     this.mOriginatesFromTransformerLM = true
+                }
+            }
+        }
+
+        val caseOverride = inputLogic.mWordComposer?.caseOverride ?: WordComposer.CASE_OVERRIDE_NONE
+        if(caseOverride != WordComposer.CASE_OVERRIDE_NONE) {
+            val overrideLocale = dictionaryFacilitator.primaryLocale
+            if(overrideLocale != null) {
+                val isAllUpperCase = caseOverride == WordComposer.CASE_OVERRIDE_ALL
+                val isOnlyFirstCharCapitalized = caseOverride == WordComposer.CASE_OVERRIDE_FIRST
+                reweightedSuggestions = reweightedSuggestions.map { suggestion ->
+                    Suggest.getTransformedSuggestedWordInfo(
+                        suggestion,
+                        overrideLocale,
+                        isAllUpperCase,
+                        isOnlyFirstCharCapitalized,
+                        0
+                    )
                 }
             }
         }

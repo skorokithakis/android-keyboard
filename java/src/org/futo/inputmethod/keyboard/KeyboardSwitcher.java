@@ -404,6 +404,10 @@ public final class KeyboardSwitcher implements SwitchActions {
         return mCurrentInputView;
     }
 
+    public boolean isShiftChording() {
+        return mState.isShiftChording();
+    }
+
     public int getKeyboardShiftMode() {
         final Keyboard keyboard = getKeyboard();
         if (keyboard == null) {

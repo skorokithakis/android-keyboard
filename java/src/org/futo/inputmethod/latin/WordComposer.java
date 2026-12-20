@@ -54,6 +54,10 @@ public final class WordComposer {
     public static final int CAPS_MODE_AUTO_SHIFTED = 0x5;
     public static final int CAPS_MODE_AUTO_SHIFT_LOCKED = 0x7;
 
+    public static final int CASE_OVERRIDE_NONE = 0;
+    public static final int CASE_OVERRIDE_FIRST = 1;
+    public static final int CASE_OVERRIDE_ALL = 2;
+
     private CombinerChain mCombinerChain;
     private String mCombiningSpec; // Memory so that we don't uselessly recreate the combiner chain
 
@@ -77,6 +81,7 @@ public final class WordComposer {
     private int mCapsCount;
     private int mDigitsCount;
     private int mCapitalizedMode;
+    private int mCaseOverride;
     // This is the number of code points entered so far. This is not limited to MAX_WORD_LENGTH.
     // In general, this contains the size of mPrimaryKeyCodes, except when this is greater than
     // MAX_WORD_LENGTH in which case mPrimaryKeyCodes only contain the first MAX_WORD_LENGTH
@@ -133,6 +138,7 @@ public final class WordComposer {
         mCapsCount = 0;
         mDigitsCount = 0;
         mIsOnlyFirstCharCapitalized = false;
+        mCaseOverride = CASE_OVERRIDE_NONE;
         mIsResumed = false;
         mIsBatchMode = false;
         mCursorPositionWithinWord = 0;
@@ -143,8 +149,18 @@ public final class WordComposer {
     }
 
     private final void refreshTypedWordCache() {
-        mTypedWordCache = mCombinerChain.getComposingWordWithCombiningFeedback();
+        final CharSequence newTypedWordCache =
+                mCombinerChain.getComposingWordWithCombiningFeedback();
+        if (mTypedWordCache != null
+                && mCaseOverride == CASE_OVERRIDE_FIRST
+                && !mTypedWordCache.toString().equals(newTypedWordCache.toString())) {
+            mCaseOverride = CASE_OVERRIDE_NONE;
+        }
+        mTypedWordCache = newTypedWordCache;
         mCodePointSize = Character.codePointCount(mTypedWordCache, 0, mTypedWordCache.length());
+        if (mCodePointSize == 0) {
+            mCaseOverride = CASE_OVERRIDE_NONE;
+        }
     }
 
     /**
@@ -348,6 +364,30 @@ public final class WordComposer {
         return mTypedWordCache;
     }
 
+    public void setCaseOverride(final int caseOverride) {
+        mCaseOverride = caseOverride;
+    }
+
+    public int getCaseOverride() {
+        return mCaseOverride;
+    }
+
+    /**
+     * Returns the typed word with the case override applied for display and commit.
+     * The raw typed word is kept separate because it must match the editor's composing text.
+     */
+    public String getTypedWordWithCaseOverride(final Locale locale) {
+        final String typedWord = getTypedWord();
+        switch (mCaseOverride) {
+            case CASE_OVERRIDE_FIRST:
+                return StringUtils.capitalizeFirstCodePoint(typedWord, locale);
+            case CASE_OVERRIDE_ALL:
+                return typedWord.toUpperCase(locale);
+            default:
+                return typedWord;
+        }
+    }
+
     /**
      * Whether this composer is composing or about to compose a word in which only the first letter
      * is a capital.
@@ -359,6 +399,12 @@ public final class WordComposer {
      * @return capitalization preference
      */
     public boolean isOrWillBeOnlyFirstCharCapitalized() {
+        if (mCaseOverride == CASE_OVERRIDE_FIRST) {
+            return true;
+        }
+        if (mCaseOverride == CASE_OVERRIDE_ALL) {
+            return false;
+        }
         return isComposingWord() ? mIsOnlyFirstCharCapitalized
                 : (CAPS_MODE_OFF != mCapitalizedMode);
     }
@@ -368,6 +414,12 @@ public final class WordComposer {
      * @return true if all user typed chars are upper case, false otherwise
      */
     public boolean isAllUpperCase() {
+        if (mCaseOverride == CASE_OVERRIDE_ALL) {
+            return true;
+        }
+        if (mCaseOverride == CASE_OVERRIDE_FIRST) {
+            return false;
+        }
         if (size() <= 1) {
             return mCapitalizedMode == CAPS_MODE_AUTO_SHIFT_LOCKED
                     || mCapitalizedMode == CAPS_MODE_MANUAL_SHIFT_LOCKED;
@@ -487,12 +539,12 @@ public final class WordComposer {
     // `type' should be one of the LastComposedWord.COMMIT_TYPE_* constants above.
     // committedWord should contain suggestion spans if applicable.
     public LastComposedWord commitWord(final int type, final CharSequence committedWord,
-            final String separatorString, final NgramContext ngramContext) {
+            final String separatorString, final NgramContext ngramContext, final Locale locale) {
         // Note: currently, we come here whenever we commit a word. If it's a MANUAL_PICK
         // or a DECIDED_WORD we may cancel the commit later; otherwise, we should deactivate
         // the last composed word to ensure this does not happen.
         final LastComposedWord lastComposedWord = new LastComposedWord(mEvents,
-                mInputPointers, mTypedWordCache.toString(), committedWord, separatorString,
+                mInputPointers, getTypedWordWithCaseOverride(locale), committedWord, separatorString,
                 ngramContext, mCapitalizedMode);
         mInputPointers.reset();
         if (type != LastComposedWord.COMMIT_TYPE_DECIDED_WORD
@@ -506,6 +558,7 @@ public final class WordComposer {
         mEvents.clear();
         mCodePointSize = 0;
         mIsOnlyFirstCharCapitalized = false;
+        mCaseOverride = CASE_OVERRIDE_NONE;
         mCapitalizedMode = CAPS_MODE_OFF;
         refreshTypedWordCache();
         mAutoCorrection = null;
@@ -522,6 +575,7 @@ public final class WordComposer {
         mCombinerChain.reset();
         refreshTypedWordCache();
         mCapitalizedMode = lastComposedWord.mCapitalizedMode;
+        mCaseOverride = CASE_OVERRIDE_NONE;
         mAutoCorrection = null; // This will be filled by the next call to updateSuggestion.
         mCursorPositionWithinWord = mCodePointSize;
         mRejectedBatchModeSuggestion = null;

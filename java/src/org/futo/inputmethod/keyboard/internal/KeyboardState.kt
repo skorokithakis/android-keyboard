@@ -415,6 +415,8 @@ class KeyboardState(private val switchActions: SwitchActions) {
         }
     }
 
+    fun isShiftChording(): Boolean = shiftKeyState.isChording
+
     private fun finalizeChord(autoCapsFlags: Int) {
         when {
             shiftKeyState.isChording && shifted -> toggleShift(false)

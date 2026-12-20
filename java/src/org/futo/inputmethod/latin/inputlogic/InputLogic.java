@@ -704,7 +704,9 @@ public final class InputLogic {
             }
         }
 
-        if(mWordComposer.isComposingWord() && mWordComposer.isCursorFrontOrMiddleOfComposingWord()) {
+        final boolean cursorWasInsideComposingWord = mWordComposer.isComposingWord()
+                && mWordComposer.isCursorFrontOrMiddleOfComposingWord();
+        if(cursorWasInsideComposingWord) {
             // TODO: Double check this isn't causing any new regressions. I believe this is also redundant
             //  with a lot of subsequent similar checks scattered in various handleXyz functions
             unlearnWord(mWordComposer.getTypedWord(), settingsValues, Constants.EVENT_BACKSPACE);
@@ -737,7 +739,8 @@ public final class InputLogic {
             if (currentEvent.isConsumed()) {
                 handleConsumedEvent(currentEvent, inputTransaction);
             } else if (currentEvent.isFunctionalKeyEvent()) {
-                handleFunctionalEvent(currentEvent, inputTransaction, currentKeyboardScriptId);
+                handleFunctionalEvent(currentEvent, inputTransaction, currentKeyboardScriptId,
+                        cursorWasInsideComposingWord);
             } else {
                 handleNonFunctionalEvent(currentEvent, inputTransaction);
             }
@@ -876,7 +879,10 @@ public final class InputLogic {
     // TODO: on the long term, this method should become private, but it will be difficult.
     // Especially, how do we deal with InputMethodService.onDisplayCompletions?
     public void setSuggestedWords(final SuggestedWords suggestedWords) {
-        if(mWordComposer.isComposingWord() && !suggestedWords.isEmpty()) {
+        // Suggestions with a case override must not be cached under the raw typed word, or a
+        // later lookup of that word could show suggestions in the stale overridden case.
+        if (mWordComposer.isComposingWord() && !suggestedWords.isEmpty()
+                && mWordComposer.getCaseOverride() == WordComposer.CASE_OVERRIDE_NONE) {
             rememberSuggestedWords(mConnection.getExpectedSelectionStart() - mWordComposer.sizeBeforeCursor(),
                     mWordComposer.getTypedWord(), suggestedWords);
         }
@@ -952,7 +958,7 @@ public final class InputLogic {
      * @param inputTransaction The transaction in progress.
      */
     private void handleFunctionalEvent(final Event event, final InputTransaction inputTransaction,
-            final int currentKeyboardScriptId) {
+            final int currentKeyboardScriptId, final boolean cursorWasInsideComposingWord) {
 
         if(event.getEventType() == Event.EVENT_TYPE_STOP_COMPOSING) {
             commitTyped(inputTransaction.mSettingsValues, "");
@@ -981,6 +987,7 @@ public final class InputLogic {
             case Constants.CODE_SHIFT:
                 performRecapitalization(inputTransaction.mSettingsValues);
                 inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+                applyShiftCaseOverride(inputTransaction, cursorWasInsideComposingWord);
                 if (mSuggestedWords.isPrediction()) {
                     inputTransaction.setRequiresUpdateSuggestions();
                 }
@@ -1005,9 +1012,11 @@ public final class InputLogic {
                 // input logic has no business with IME switching.
                 break;
             case Constants.CODE_ACTION_NEXT:
+                commitOverriddenTypedWord(inputTransaction.mSettingsValues);
                 performEditorAction(EditorInfo.IME_ACTION_NEXT);
                 break;
             case Constants.CODE_ACTION_PREVIOUS:
+                commitOverriddenTypedWord(inputTransaction.mSettingsValues);
                 performEditorAction(EditorInfo.IME_ACTION_PREVIOUS);
                 break;
             case Constants.CODE_LANGUAGE_SWITCH:
@@ -1045,6 +1054,51 @@ public final class InputLogic {
         }
     }
 
+    private void applyShiftCaseOverride(final InputTransaction inputTransaction,
+            final boolean cursorWasInsideComposingWord) {
+        final boolean eligible = mWordComposer.isComposingWord()
+                && !mWordComposer.isBatchMode()
+                && !mWordComposer.isCursorFrontOrMiddleOfComposingWord()
+                && !cursorWasInsideComposingWord
+                // A shift release ending a chord sends CODE_SHIFT too, but the shift key was
+                // only shifting the other key, so it must not set a word override.
+                && !mImeHelper.getKeyboardSwitcher().isShiftChording();
+        final int caseOverride;
+        if (!eligible) {
+            caseOverride = WordComposer.CASE_OVERRIDE_NONE;
+        } else {
+            switch (inputTransaction.mShiftState) {
+                case WordComposer.CAPS_MODE_MANUAL_SHIFTED:
+                    caseOverride = WordComposer.CASE_OVERRIDE_FIRST;
+                    break;
+                case WordComposer.CAPS_MODE_MANUAL_SHIFT_LOCKED:
+                    caseOverride = WordComposer.CASE_OVERRIDE_ALL;
+                    break;
+                default:
+                    caseOverride = WordComposer.CASE_OVERRIDE_NONE;
+                    break;
+            }
+        }
+        final boolean overrideChanged = mWordComposer.getCaseOverride() != caseOverride;
+        if (overrideChanged) {
+            mWordComposer.setCaseOverride(caseOverride);
+            mWordComposer.setAutoCorrection(null);
+            clearRememberedSuggestedWords();
+        }
+        if (eligible || overrideChanged) {
+            inputTransaction.setRequiresUpdateSuggestions();
+        }
+    }
+
+    private void commitOverriddenTypedWord(final SettingsValues settingsValues) {
+        if (mWordComposer.getCaseOverride() != WordComposer.CASE_OVERRIDE_NONE) {
+            commitTyped(settingsValues, LastComposedWord.NOT_A_SEPARATOR);
+            // The buffered input connection only queues commitTyped's replacement, while
+            // performEditorAction is sent immediately, so flush before the action runs.
+            mConnection.send();
+        }
+    }
+
     /**
      * Handle an event that is not a functional event.
      *
@@ -1072,6 +1126,7 @@ public final class InputLogic {
                 // as we are still composing text. To work around this it makes sense to just finish
                 // input when we are sending editor action.
                 if(isCustomAction || isEditorAction) {
+                    commitOverriddenTypedWord(inputTransaction.mSettingsValues);
                     finishInput();
                 }
 
@@ -2735,7 +2790,8 @@ public final class InputLogic {
      */
     public void commitTyped(final SettingsValues settingsValues, final String separatorString) {
         if (!mWordComposer.isComposingWord()) return;
-        final String typedWord = mWordComposer.getTypedWord();
+        final String typedWord =
+                mWordComposer.getTypedWordWithCaseOverride(getDictionaryFacilitatorLocale());
         if (typedWord.length() > 0) {
             final boolean isBatchMode = mWordComposer.isBatchMode();
             commitChosenWord(settingsValues, typedWord,
@@ -2764,6 +2820,10 @@ public final class InputLogic {
             final String separator) {
         // Complete any pending suggestions query first
         if(!ensureSuggestionStripCompleted(settingsValues, separator)) {
+            if (mWordComposer.getCaseOverride() != WordComposer.CASE_OVERRIDE_NONE) {
+                commitTyped(settingsValues, separator);
+                return false;
+            }
             mConnection.finishComposingText();
             mWordComposer.reset(true);
             return false;
@@ -2771,8 +2831,10 @@ public final class InputLogic {
 
         final SuggestedWordInfo autoCorrectionOrNull = mWordComposer.getAutoCorrectionOrNull();
         final String typedWord = mWordComposer.getTypedWord();
+        final String typedWordWithCaseOverride =
+                mWordComposer.getTypedWordWithCaseOverride(getDictionaryFacilitatorLocale());
         final String stringToCommit = (autoCorrectionOrNull != null)
-                ? autoCorrectionOrNull.mWord : typedWord;
+                ? autoCorrectionOrNull.mWord : typedWordWithCaseOverride;
         if (stringToCommit != null) {
             if (TextUtils.isEmpty(typedWord)) {
                 throw new RuntimeException("We have an auto-correction but the typed word "
@@ -2781,7 +2843,7 @@ public final class InputLogic {
             final boolean isBatchMode = mWordComposer.isBatchMode();
             commitChosenWord(settingsValues, stringToCommit,
                     LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator, 0);
-            if (!typedWord.equals(stringToCommit)) {
+            if (!typedWordWithCaseOverride.equals(stringToCommit)) {
                 // This will make the correction flash for a short while as a visual clue
                 // to the user that auto-correction happened. It has no other effect; in particular
                 // note that this won't affect the text inside the text field AT ALL: it only makes
@@ -2865,7 +2927,7 @@ public final class InputLogic {
         // LastComposedWord#didCommitTypedWord by string equality of the remembered
         // strings.
         mLastComposedWord = mWordComposer.commitWord(commitType,
-                chosenWordWithSuggestions, separatorString, ngramContext);
+                chosenWordWithSuggestions, separatorString, ngramContext, locale);
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = System.currentTimeMillis() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "
