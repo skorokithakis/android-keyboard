@@ -1115,7 +1115,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                     if(mProgressReported || Math.abs(stepProgress) > SPACEBAR_LANGUAGE_SWIPE_THRESHOLD) {
                         sListener.onSwipeLanguageProgress(stepProgress);
                         mProgressReported = true;
-                        mCursorMoved = true;
                     }
                 } else if (mStartTime + swipeIgnoreTime < System.currentTimeMillis() && steps != 0) {
                     mCursorMoved = true;
@@ -1282,9 +1281,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             if (mProgressReported || Math.abs(stepProgress) > SPACEBAR_LANGUAGE_SWIPE_THRESHOLD) {
                 sListener.onSwipeLanguageProgress(stepProgress);
                 mProgressReported = true;
-                mCursorMoved = true;
             }
         }
+        final boolean languageSwipeHandled = mProgressReported;
         if(mProgressReported) {
             sListener.onSwipeLanguageReleased();
             mProgressReported = false;
@@ -1321,13 +1320,18 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 sListener.onUpWithDeletePointerActive();
                 break;
             case POINTER_ACTIVE:
-                sListener.onUpWithPointerActive();
+                // Language swipes consume the lift like a cursor drag, but must not restart
+                // suggestions on the active word as resumed, which disables autocorrection until
+                // the word is committed.
+                if (!languageSwipeHandled) {
+                    sListener.onUpWithPointerActive();
+                }
                 break;
             default:
                 break;
         }
 
-        if(mIsFlickingKey && currentKey != null && !mCursorMoved) {
+        if(mIsFlickingKey && currentKey != null && !mCursorMoved && !languageSwipeHandled) {
             final Key flickedKey = currentKey.flick(x - mStartX, y - mStartY);
             detectAndSendKey(flickedKey, mKeyX, mKeyY, eventTime);
 
@@ -1360,7 +1364,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
-        if (mCursorMoved) {
+        if (mCursorMoved || languageSwipeHandled) {
             mCursorMoved = false;
             return;
         }
@@ -1398,7 +1402,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (isShowingMoreKeysPanel()) {
             return;
         }
-        if (mCursorMoved) {
+        if (mCursorMoved || mProgressReported) {
             return;
         }
         final Key key = getKey();
